@@ -121,7 +121,11 @@ d.getElementById('autogas').checked=false;
 const lauf=(n,eing)=>{for(let i=0;i<n&&G.zustand==='spiel';i++)S.update(0.05,eing);};
 d.querySelector('input[name="spieler"][value="1"]').checked=true;
 S.start('rennen',{seed:4,streckeSeed:6});
-ok(G.zustand==='spiel'&&G.spieler.length===1&&G.countdown>0,'Rennen startet mit Countdown');
+ok(G.zustand==='spiel'&&G.spieler.length===1&&G.vorschau&&G.countdown==null,'Rennen startet mit der Vorschau');
+ok(/Your goal: the /.test(d.querySelector('#halb0 .k-text').textContent),'Vorschau nennt das Ziel');
+ok(d.querySelector('#halb0 .k-nav svg'),'Navigator-Figur in der Karte');
+lauf(10);S.ueberspringen();lauf(1);
+ok(!G.vorschau&&G.countdown>0,'Vorschau laesst sich ueberspringen, dann Countdown');
 ok(/^Start! /.test(d.querySelector('#halb0 .k-text').textContent),'erste Anweisung steht oben');
 ok(d.getElementById('halb1').hidden,'ein Spieler: kein zweites Bild');
 lauf(20,()=>({gas:1,lenk:0,bremse:0}));
@@ -133,6 +137,28 @@ ok(d.querySelectorAll('#protokoll li.ok').length>=8,'Protokoll mit allen Abbiegu
 {const st=JSON.parse(w.localStorage.getItem('vt6:stadt:v1'));ok(st.best.mittel>0&&st.sterne.mittel===3&&st.rennen===1,'Bestzeit gespeichert');}
 d.getElementById('gleich').click();
 ok(G.zustand==='spiel'&&G.spieler[0].nav.pfad.join()===G.strecke.pfad.join(),'„Same route again“ faehrt dieselbe Strecke');
+/* Erinnerung vor der Abbiegung */
+{S.start('rennen',{seed:4,streckeSeed:6,ohneVorschau:true});lauf(1);let gesehen=false;G.auto=true;
+ for(let i=0;i<900&&!gesehen;i++){lauf(1);gesehen=/^Now turn (left|right)/.test(d.querySelector('#halb0 .meldung').textContent)&&!d.querySelector('#halb0 .meldung').hidden;}
+ G.auto=false;ok(gesehen,'Erinnerung „Now turn …“ kurz vor der Abbiegung');
+ const s0=G.spieler[0],b=L.bisAbbiegung(S.welt,s0.nav,s0.kart);ok(b&&b.d<30,'Erinnerung kommt weniger als 30 m vor der Kreuzung');
+ const r1=L.restweg(S.welt,s0.nav,s0.kart);G.auto=true;lauf(40);G.auto=false;ok(L.restweg(S.welt,s0.nav,s0.kart)<r1-20,'Restweg wird kleiner');}
+/* Profi: keine Wiederholung, keine Erinnerung */
+d.getElementById('profi').checked=true;
+S.start('rennen',{seed:4,streckeSeed:6,ohneVorschau:true});lauf(5);
+ok(d.body.classList.contains('profi'),'Profi-Modus');
+{const t=d.querySelector('#halb0 .k-text').textContent;S.wiederholen(0);ok(/no repeats/.test(d.querySelector('#halb0 .meldung').textContent),'Profi: keine Wiederholung');
+ let erinnert=false;G.auto=true;for(let i=0;i<600;i++){lauf(1);if(/^Now turn/.test(d.querySelector('#halb0 .meldung').textContent))erinnert=true;}G.auto=false;ok(!erinnert,'Profi: keine Erinnerung');}
+d.getElementById('profi').checked=false;
+/* Fehlerprotokoll: was man getan hat und was der Navigator sagte */
+{const W=L.bauen(DAT,{seed:3}),st=L.strecke(W,8,5),r=fahre(W,st,2,L.zufall(9));const f=r.nav.log.filter(x=>!x.ok);
+ ok(f.length&&f.every(x=>/^(turned (left|right|around)|went straight on)$/.test(x.getan)&&x.getan!==x.soll),'Fehler: Protokoll kennt die eigene und die richtige Richtung');}
+/* Bodenwellen: Sprung */
+{const W=L.bauen(DAT,{seed:2});ok(W.huckel.length>=4,'Bodenwellen in der Stadt');const hb=W.huckel[0],e=W.kanten[hb.kante],a=W.knoten[e.a],b=W.knoten[e.b];
+ const k=hb.quer?L.kart(a.x+2.2,hb.z-14,Math.PI):L.kart(hb.x-14,a.z-2.2,Math.PI/2);k.v=14;
+ let hoch=0;for(let i=0;i<60;i++){L.fahren(W,k,{gas:1},0.03,[k]);hoch=Math.max(hoch,k.y);}ok(hoch>0.2&&k.y===0,'Bodenwelle: kurzer Sprung und Landung');}
+/* Driften */
+{const W=L.bauen(DAT,{seed:2}),st=L.strecke(W,5,1),p=L.startplaetze(W,st,1)[0],k=L.kart(p.x,p.z,p.h);k.v=15;for(let i=0;i<8;i++)L.fahren(W,k,{gas:1,lenk:1},0.03,[k]);ok(k.drift>0.15&&k.rutscht,'schnelle Kurve: der Kart driftet');}
 /* Hilfe-Pfeil kostet einen Stern */
 lauf(80);S.hilfe(0);ok(G.spieler[0].pfeil&&G.spieler[0].hilfe===1,'Hilfe zeigt einen Pfeil');
 G.auto=true;lauf(3000);G.auto=false;
@@ -153,6 +179,8 @@ FAKE[1].buttons[7]=knopf(1);S.padTick();ok(S.eingabe(1).gas===1&&S.eingabe(0).ga
 FAKE[1].buttons[7]=knopf(0);FAKE[0].axes=[-1,0,0,0];S.padTick();ok(S.eingabe(0).lenk<-0.9&&S.eingabe(1).lenk===0,'linker Stick lenkt');FAKE[0].axes=[0,0,0,0];
 FAKE[0].buttons[9]=knopf(1);S.padTick();ok(G.pause&&!d.getElementById('pause').hidden,'Options pausiert');FAKE[0].buttons[9]=knopf(0);S.padTick();
 FAKE[0].buttons[0]=knopf(1);S.padTick();FAKE[0].buttons[0]=knopf(0);S.padTick();ok(!G.pause,'Weiter mit ✕/A');
+G.auto=true;lauf(160);G.auto=false;
+ok(/1st|2nd/.test(d.querySelector('#halb0 .s-platz').textContent)&&!d.querySelector('#halb0 .s-platz').hidden,'Splitscreen: Platz wird angezeigt');
 G.auto=true;lauf(4000);G.auto=false;
 ok(G.zustand==='ende'&&/wins!/.test(d.getElementById('overTitel').textContent),'Sieger im Splitscreen');
 ok(d.querySelectorAll('.e-karte').length===2,'Ergebnis fuer beide Teams');

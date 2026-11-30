@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Basecamp">
 <meta name="theme-color" content="#0D1017"><title>Town Race · Year 6</title>
-<link rel="stylesheet" href="../../assets/fonts.css?v=2"><link rel="stylesheet" href="style.css?v=20261128-start">
+<link rel="stylesheet" href="../../assets/fonts.css?v=2"><link rel="stylesheet" href="style.css?v=20261130-polish">
 </head><body><main class="stadt">
 <section id="menu">
  <header><a href="../games/">← Games</a><span>TOWN RACE · YEAR 6</span></header>
@@ -36,6 +36,8 @@
    <label><input type="radio" name="ansage" value="beides" checked> Read and listen</label>
    <label><input type="radio" name="ansage" value="hoeren"> Listen only – no text</label>
    <label><input type="radio" name="ansage" value="lesen"> Read only – no voice</label>
+   <label class="schalter"><input type="checkbox" id="erinnerung" checked> Reminder just before each turn: <i>Now turn left!</i></label>
+   <label class="schalter"><input type="checkbox" id="profi"> Pro: you hear every direction only once – no repeats, no reminders</label>
   </fieldset>
   <fieldset><legend>The town</legend>
    <label class="schalter"><input type="checkbox" id="mischen" checked> New town every race: the shops and street names change</label>
@@ -78,7 +80,8 @@
  <canvas id="welt" aria-label="Town Race 3D"></canvas>
  <div id="halb0" class="halb">
   <div class="karte" aria-live="polite"><div class="k-kopf"><span class="k-team"></span><button class="k-hoer" type="button" data-hoer="0" aria-label="Hear the directions again">🔊</button></div><p class="k-text" lang="en"></p></div>
-  <div class="status"><span class="s-zeit">0:00.0</span><span class="s-fehler" title="wrong turns">✗ 0</span><span class="s-turbo" title="turbo">⚡</span></div>
+  <div class="tempo" aria-hidden="true"></div>
+  <div class="status"><span class="s-platz" hidden></span><span class="s-zeit">0:00.0</span><span class="s-fehler" title="wrong turns">✗ 0</span><span class="s-turbo" title="turbo">⚡</span></div>
   <p class="meldung" hidden></p>
   <div class="ziel-banner" hidden></div>
   <div class="touch links"><button type="button" data-t="links" aria-label="steer left">◀</button><button type="button" data-t="rechts" aria-label="steer right">▶</button></div>
@@ -86,7 +89,8 @@
  </div>
  <div id="halb1" class="halb">
   <div class="karte" aria-live="polite"><div class="k-kopf"><span class="k-team"></span><button class="k-hoer" type="button" data-hoer="1" aria-label="Hear the directions again">🔊</button></div><p class="k-text" lang="en"></p></div>
-  <div class="status"><span class="s-zeit">0:00.0</span><span class="s-fehler" title="wrong turns">✗ 0</span><span class="s-turbo" title="turbo">⚡</span></div>
+  <div class="tempo" aria-hidden="true"></div>
+  <div class="status"><span class="s-platz" hidden></span><span class="s-zeit">0:00.0</span><span class="s-fehler" title="wrong turns">✗ 0</span><span class="s-turbo" title="turbo">⚡</span></div>
   <p class="meldung" hidden></p>
   <div class="ziel-banner" hidden></div>
   <div class="touch links"><button type="button" data-t="links" aria-label="steer left">◀</button><button type="button" data-t="rechts" aria-label="steer right">▶</button></div>
@@ -94,6 +98,7 @@
  </div>
  <div id="frei" class="frei-hud" hidden><p id="freiOrt" lang="en"></p><canvas id="mini" width="220" height="180" aria-hidden="true"></canvas></div>
  <div id="countdown" hidden></div>
+ <button id="vorschauHinweis" type="button" hidden>Skip ▶ <small>(✕ / A / Space)</small></button>
  <div class="oben-rechts"><button id="pauseKnopf" class="rund" type="button" aria-label="Pause"><span class="pause-icon" aria-hidden="true"></span></button></div>
  <button id="tonAus" type="button" hidden>🔇 No sound? Tap here</button>
  <div id="laden" class="laden">Loading the town …</div>
@@ -117,10 +122,10 @@
  <div class="over-knoepfe"><button id="gleich" class="primaer gross" type="button">Same route again</button><button id="neu" type="button">New race</button><button id="overMenu" type="button">Menu</button></div>
 </section>
 </main>
-<script src="daten.js?v=20261128-start"></script>
-<script src="bild.js?v=20261128-start"></script>
-<script src="logik.js?v=20261128-start"></script>
-<script src="musik.js?v=20261128-start"></script>
-<script src="spiel.js?v=20261128-start"></script>
-<script type="module" src="render.js?v=20261128-start"></script>
+<script src="daten.js?v=20261130-polish"></script>
+<script src="bild.js?v=20261130-polish"></script>
+<script src="logik.js?v=20261130-polish"></script>
+<script src="musik.js?v=20261130-polish"></script>
+<script src="spiel.js?v=20261130-polish"></script>
+<script type="module" src="render.js?v=20261130-polish"></script>
 </body></html>

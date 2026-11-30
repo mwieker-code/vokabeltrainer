@@ -145,6 +145,10 @@ function versuch(D,r,opt){
   w.autos.push(auto);
   const l=2.2,b=0.95;kisten.push(e.quer?{x1:x-b,z1:z-l,x2:x+b,z2:z+l,art:'auto'}:{x1:x-l,z1:z-b,x2:x+l,z2:z+b,art:'auto'});
  }
+ /* Bodenwellen (Schwellen) quer ueber die Strasse: kleine Spruenge */
+ w.huckel=[];
+ for(const e of mischen(kanten.filter(e=>e.art==='strasse'&&!w.autos.some(c=>c.kante===e.id)),r).slice(0,6)){
+  const a=knoten[e.a];w.huckel.push({kante:e.id,quer:e.quer,x:e.quer?a.x:a.x+A/2,z:e.quer?a.z+A/2:a.z});}
  return w;
 }
 /* die zwei Bloecke links und rechts einer Strasse (als Nummern) */
@@ -181,7 +185,7 @@ function aufloesen(w,x,z,r){
 const frei=(w,x,z,r)=>{const q=aufloesen(w,x,z,r);return Math.hypot(q.x-x,q.z-z)<1e-6;};
 
 /* ---------------- Kart ---------------- */
-function kart(x,z,h){return {x,z,h,v:0,lenk:0,boost:0,ladung:0,stoss:0,rad:0,drift:0};}
+function kart(x,z,h){return {x,z,h,v:0,lenk:0,boost:0,ladung:0,stoss:0,rad:0,drift:0,rutscht:false,y:0,luft:0,luftDauer:0,landung:false};}
 /* inp: gas 0..1, bremse 0..1, lenk -1..1 (+ = rechts), boost (true = jetzt zuenden) */
 function fahren(w,k,inp,dt,andere){
  k.lenk+=((inp.lenk||0)-k.lenk)*Math.min(1,dt*9);
@@ -212,6 +216,14 @@ function fahren(w,k,inp,dt,andere){
   else k.v=Math.sign(k.v)*Math.min(Math.abs(k.v),Math.abs(vor)+0.01);
  }
  k.x=q.x;k.z=q.z;k.rad+=k.v*dt/0.28;
+ /* Driften (nur fuers Auge): das Heck schwenkt in schnellen Kurven aus */
+ const ziel=k.lenk*Math.min(1,Math.max(0,(Math.abs(k.v)-8)/7))*0.38;
+ k.drift+=(ziel-k.drift)*Math.min(1,dt*6);k.rutscht=Math.abs(k.drift)>0.16&&Math.abs(k.v)>9;
+ /* Bodenwelle: kurzer Sprung */
+ k.landung=false;
+ if(k.luft>0){k.luft=Math.max(0,k.luft-dt);const f=1-k.luft/k.luftDauer;k.y=4*k.sprungH*f*(1-f);if(k.luft===0){k.y=0;k.landung=true;}}
+ else for(const hb of w.huckel||[]){const d=hb.quer?Math.abs(k.z-hb.z):Math.abs(k.x-hb.x),q2=hb.quer?Math.abs(k.x-hb.x):Math.abs(k.z-hb.z);
+  if(d<0.5&&q2<H&&Math.abs(k.v)>6){k.luftDauer=k.luft=Math.min(0.55,0.12+Math.abs(k.v)*0.022);k.sprungH=Math.min(0.75,Math.abs(k.v)*0.032);k.springt=(k.springt||0)+1;break;}}
  return k;
 }
 
@@ -420,7 +432,7 @@ function navSchritt(w,nav,k,dt){
  return ev;
 }
 function wechsel(w,nav,von,nach,ev,gewendet){
- const P=nav.pfad;
+ const P=nav.pfad,alt=nav.gerade;
  nav.gerade={von,nach};
  if(P[0]===von&&P[1]===nach){if(gewendet)ev.push({art:'gewendet'});return;}
  if(P[1]===von&&P[2]===nach){
@@ -433,7 +445,13 @@ function wechsel(w,nav,von,nach,ev,gewendet){
   return;
  }
  /* falsch: neue Route zurueck auf die alte Strecke */
- if(!gewendet){nav.fehler++;nav.log.push({ok:false,knoten:von,text:nav.ansage?nav.ansage.text:''});}
+ if(!gewendet){nav.fehler++;
+  const dIn=alt&&alt.nach===von&&w.knoten[alt.von]?richtung(w.knoten[alt.von],w.knoten[von]):null;
+  const soll=P[1]===von?P[2]:P[0]===von?P[1]:null;
+  const TUN=['went straight on','turned right','turned around','turned left'];
+  nav.log.push({ok:false,knoten:von,text:nav.ansage?nav.ansage.text:'',
+   getan:dIn==null?null:TUN[drehung(dIn,richtung(w.knoten[von],w.knoten[nach]))],
+   soll:dIn==null||soll==null?null:TUN[drehung(dIn,richtung(w.knoten[von],w.knoten[soll]))]});}
  let zielK=P[1]===von?P[2]:P[1],idx=P.indexOf(zielK),danach=P[idx+1],anhang=P.slice(idx+1);
  if(zielK==null){/* am Ziel vorbeigefahren: zur Zielstrasse zurueck */
   zielK=nav.ziel.nach;danach=nav.ziel.von;anhang=[nav.ziel.von];
@@ -443,6 +461,23 @@ function wechsel(w,nav,von,nach,ev,gewendet){
  nav.pfad=r.pfad.concat(anhang);
  ev.push({art:gewendet?'neu':'falsch',wende:!!r.wende});
  ev.push({art:'ansage',neu:true,wende:!!r.wende});
+}
+
+/* Restweg bis ins Ziel (Meter, entlang der geplanten Route) */
+function restweg(w,nav,k){
+ const P=nav.pfad,z=nav.ziel;
+ if(nav.fertig)return 0;
+ if(P.length<=2)return Math.hypot(z.x-k.x,z.z-k.z);
+ const b=w.knoten[P[1]];let d=Math.hypot(b.x-k.x,b.z-k.z);
+ for(let i=1;i<P.length-2;i++)d+=A;
+ const a=w.knoten[P[P.length-2]];return d+Math.hypot(z.x-a.x,z.z-a.z);
+}
+/* Wie weit ist es bis zur naechsten Abbiegung? (fuer die Erinnerung) */
+function bisAbbiegung(w,nav,k){
+ const a=nav.ansage;if(!a)return null;
+ if(nav.gerade.von!==nav.pfad[0]||nav.gerade.nach!==nav.pfad[1])return null;
+ if(a.ziel)return {ziel:true,d:Math.hypot(nav.ziel.x-k.x,nav.ziel.z-k.z)};
+ const n=w.knoten[a.ende];return {ziel:false,d:Math.hypot(n.x-k.x,n.z-k.z),knoten:a.ende,drehung:a.drehung,rund:n.rund};
 }
 
 /* ---------------- Autopilot (Tests) ---------------- */
@@ -482,6 +517,6 @@ function startplaetze(w,str,anzahl){
  return off.map(o=>({x:x+lx*o,z:z+lz*o,h}));
 }
 
-window.StadtLogik={A,NX,NZ,STR,H,GEH,ECKE,TIEFE,INSEL,R_KART,VMAX,VBOOST,DX,DZ,zufall,mischen,bauen,aufloesen,frei,kart,fahren,ort,route,strecke,abschnitt,ansage,
+window.StadtLogik={restweg,bisAbbiegung,A,NX,NZ,STR,H,GEH,ECKE,TIEFE,INSEL,R_KART,VMAX,VBOOST,DX,DZ,zufall,mischen,bauen,aufloesen,frei,kart,fahren,ort,route,strecke,abschnitt,ansage,
  navigator,navSchritt,autopilot,sterne,zeitText,startplaetze,richtung,drehung,kanteZw,winkel,orteAnKante,gegenueber,seiteVon};
 })();
