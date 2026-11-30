@@ -93,7 +93,7 @@ body.split.beruehrung .status{bottom:calc(max(14px,env(safe-area-inset-bottom)) 
 .meldung.gut{background:var(--gruen)}
 .meldung.schlecht{background:var(--rot)}
 .meldung.info{background:#7A5300}
-.ziel-banner{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--papier);border-radius:24px;padding:18px 28px;text-align:center;box-shadow:0 18px 40px rgba(0,0,0,.35);border:6px solid var(--team)}
+.ziel-banner{position:absolute;left:50%;top:30%;transform:translate(-50%,-50%);background:var(--papier);border-radius:24px;padding:18px 28px;text-align:center;box-shadow:0 18px 40px rgba(0,0,0,.35);border:6px solid var(--team)}
 .ziel-banner b{display:block;font:800 34px/1.1 "Bricolage Grotesque",Inter,sans-serif}
 .ziel-banner span{font:800 26px/1.4 Inter,sans-serif;font-variant-numeric:tabular-nums}
 #countdown{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);font:900 140px/1 "Bricolage Grotesque",Inter,sans-serif;color:#fff;text-shadow:0 8px 0 rgba(0,0,0,.35),0 0 30px rgba(0,0,0,.4);pointer-events:none}
@@ -158,3 +158,26 @@ body.zwei #protokoll{grid-template-columns:1fr 1fr}
 .over-knoepfe button.primaer{background:var(--gelb);color:var(--nacht)}
 @media (max-width:500px){.touch button{width:62px;height:62px;font-size:24px}.touch{gap:8px}.touch.links{left:8px}.touch.rechts{right:8px}}
 @media (max-width:620px){body.zwei .e-raster,body.zwei #protokoll{grid-template-columns:1fr}.karte{width:calc(100% - 24px);top:calc(max(10px,env(safe-area-inset-top)) + 54px)}}
+/* ---------- Feinschliff: Navigator, Turbo, Platz, Vorschau ---------- */
+.karte{padding-left:76px}
+.k-nav{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:56px;height:56px;border-radius:50%;background:#E8F1FA;display:grid;place-items:center;overflow:hidden}
+.k-nav svg{display:block}
+.karte.spricht .mund{animation:reden .22s ease-in-out infinite alternate;transform-origin:32px 45px}
+@keyframes reden{from{transform:scaleY(.6)}to{transform:scaleY(2.4)}}
+.k-nav .augen{animation:blinzeln 4s infinite;transform-origin:32px 34px}
+@keyframes blinzeln{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.1)}}
+body.split .karte{padding-left:66px}
+body.split .k-nav{width:46px;height:46px;left:8px}
+body.split .k-nav svg{width:46px;height:46px}
+body.profi .k-hoer{display:none}
+body.profi .karte{padding-right:16px}
+.tempo{position:absolute;inset:0;pointer-events:none!important;opacity:0;transition:opacity .25s;
+ background:repeating-conic-gradient(from 0deg at 50% 55%,rgba(255,255,255,.55) 0deg .6deg,transparent .6deg 9deg);
+ -webkit-mask:radial-gradient(circle at 50% 55%,transparent 32%,#000 75%);mask:radial-gradient(circle at 50% 55%,transparent 32%,#000 75%)}
+.tempo.an{opacity:.7;animation:tempo .12s linear infinite}
+@keyframes tempo{from{transform:rotate(0)}to{transform:rotate(2deg)}}
+.status .s-platz{background:#7A5300}
+.status .s-platz.vorn{background:#B7791F}
+#vorschauHinweis{position:absolute;right:14px;bottom:max(16px,env(safe-area-inset-bottom));z-index:7;border:0;border-radius:999px;padding:12px 20px;background:var(--gelb);color:var(--nacht);font-weight:800;font-size:18px;box-shadow:0 6px 18px rgba(0,0,0,.3)}
+#vorschauHinweis small{font-weight:600;font-size:13px}
+.p-spalte li.nein i{color:#fff}

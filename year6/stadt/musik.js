@@ -96,7 +96,17 @@ function motor(i,tempo,gas){
  m.f.frequency.setTargetAtTime(350+v*45+(gas||0)*300,t,0.08);
  m.g.gain.setTargetAtTime(0.05+(gas||0)*0.05+Math.min(0.05,v*0.003),t,0.08);
 }
-function motorAus(){for(let i=0;i<2;i++){const m=MOTOR[i];if(!m)continue;try{const t=ac.currentTime;m.g.gain.setTargetAtTime(0,t,0.05);m.o1.stop(t+0.4);m.o2.stop(t+0.4);}catch(e){}MOTOR[i]=null;}}
+/* Reifenquietschen beim Driften (0..1) */
+const REIFEN=[null,null];
+function reifen(i,staerke){
+ if(!toene()||!ac)return;
+ let r=REIFEN[i];
+ if(!r){if(!staerke)return;r=REIFEN[i]={};r.s=ac.createBufferSource();r.s.buffer=noise;r.s.loop=true;r.f=ac.createBiquadFilter();r.f.type='bandpass';r.f.frequency.value=2300;r.f.Q.value=6;
+  r.g=ac.createGain();r.g.gain.value=0;r.s.connect(r.f);r.f.connect(r.g);r.g.connect(fx);r.s.start();}
+ const t=ac.currentTime;r.g.gain.setTargetAtTime(staerke?0.09*staerke:0,t,0.05);r.f.frequency.setTargetAtTime(2100+staerke*500,t,0.1);
+}
+function motorAus(){for(let i=0;i<2;i++){const r=REIFEN[i];if(r){try{r.g.gain.setTargetAtTime(0,ac.currentTime,0.05);r.s.stop(ac.currentTime+0.3);}catch(e){}REIFEN[i]=null;}}
+ for(let i=0;i<2;i++){const m=MOTOR[i];if(!m)continue;try{const t=ac.currentTime;m.g.gain.setTargetAtTime(0,t,0.05);m.o1.stop(t+0.4);m.o2.stop(t+0.4);}catch(e){}MOTOR[i]=null;}}
 
 /* ---------------- Geraeusche ---------------- */
 function piep(t,f1,f2,dauer,typ,laut){const o=ac.createOscillator(),g=ac.createGain();o.type=typ;o.frequency.setValueAtTime(f1,t);o.frequency.exponentialRampToValueAtTime(f2,t+dauer*0.85);
@@ -113,6 +123,9 @@ const GERAEUSCH={
  boost:t=>{zisch(t,300,3500,0.7,0.35);piep(t,200,900,0.6,'sawtooth',0.06);},
  stoss:t=>{piep(t,120,50,0.18,'sine',0.5);zisch(t,800,200,0.15,0.25);},
  klick:t=>piep(t,1400,1500,0.035,'triangle',0.12),
+ landung:t=>{piep(t,140,60,0.16,'sine',0.35);zisch(t,600,200,0.12,0.12);},
+ erinnerung:t=>{piep(t,hz(79),hz(79),0.1,'sine',0.14);piep(t+0.11,hz(84),hz(84),0.16,'sine',0.14);},
+ whoosh:t=>zisch(t,400,2400,0.8,0.18),
  hupe:t=>{piep(t,415,415,0.35,'square',0.08);piep(t,523,523,0.35,'square',0.06);},
  ziel:t=>{[[72,0],[76,0.13],[79,0.26],[84,0.39],[79,0.6],[84,0.72]].forEach(([n,s],i)=>{const l=i===5?1.0:0.13;piep(t+s,hz(n),hz(n),l,'square',0.08);piep(t+s,hz(n-12),hz(n-12),l,'triangle',0.1);});
   zisch(t+0.7,2000,6000,1.2,0.12);}
@@ -120,6 +133,6 @@ const GERAEUSCH={
 function sfx(name){if(!toene()||!GERAEUSCH[name]||!bereit())return;try{GERAEUSCH[name](ac.currentTime+0.01);}catch(e){}}
 function setze(on){an=!!on;try{localStorage.setItem(KEY,an?'an':'aus');}catch(e){}if(!an)stop();}
 function wecken(){if(!ac)return bereit();if(ac.state!=='running')try{ac.resume();}catch(e){}return true;}
-window.StadtMusik={start,stop,leise,motor,motorAus,sfx,setze,wecken,geraeusche:Object.keys(GERAEUSCH),
+window.StadtMusik={reifen,start,stop,leise,motor,motorAus,sfx,setze,wecken,geraeusche:Object.keys(GERAEUSCH),
  get blockiert(){return !!ac&&ac.state!=='running'&&(laeuft||toene());},get an(){return an;},get laeuft(){return laeuft;},verfuegbar:!!AC};
 })();
