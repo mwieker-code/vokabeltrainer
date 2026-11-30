@@ -39,10 +39,11 @@ h1{font-size:34px;line-height:1.1;margin:6px 0 6px}
  <a class="spiel" href="../kick/"><canvas data-bild="kick" width="640" height="320" aria-hidden="true"></canvas><div class="text"><h2>Free Kick Tour</h2><p>Freistöße: Wische vom Ball zum richtigen Wort im Tor – vorbei an Torwart und Mauer.</p><p class="stand" data-stand="kick"></p></div></a>
  <a class="spiel" href="../shop/"><canvas data-bild="shop" width="640" height="320" aria-hidden="true"></canvas><div class="text"><h2>Shopping Trip</h2><p>Supermarkt in 3D: Einkaufsliste abarbeiten, auf Englisch an der Kasse bezahlen, Budget-Challenge und Team-Duell.</p><p class="stand" data-stand="shop"></p></div></a>
  <a class="spiel" href="../stadt/"><canvas data-bild="stadt" width="640" height="320" aria-hidden="true"></canvas><div class="text"><h2>Town Race</h2><p>Go-Kart-Rennen durch eine englische Stadt: Wegbeschreibungen hören und richtig abbiegen – allein oder zu zweit im Splitscreen.</p><p class="stand" data-stand="stadt"></p></div></a>
+ <a class="spiel" href="../bw/"><canvas data-bild="bw" width="640" height="320" aria-hidden="true"></canvas><div class="text"><h2>Black &amp; White</h2><p>Eine Reise um die Welt mit Pinguin, Orca, Panda und Zebra: vier Kapitel mit den Vokabeln aus Unit 2 – und ein Stempel im Reisepass für jedes Tier.</p><p class="stand" data-stand="bw"></p></div></a>
 </div>
 <p class="muted">Die Spiele zählen nicht in deine Lernfächer. Gespeichert werden nur Bestwerte.</p>
 </main>
-<script src="data.js?v=20261130-feinschliff"></script><script src="../figuren.js?v=20261130-feinschliff"></script><script src="../shop/bild.js?v=20261130-feinschliff"></script><script src="../stadt/bild.js?v=20261130-feinschliff"></script>
+<script src="data.js?v=20261130-blackwhite"></script><script src="../figuren.js?v=20261130-blackwhite"></script><script src="../shop/bild.js?v=20261130-blackwhite"></script><script src="../stadt/bild.js?v=20261130-blackwhite"></script><script src="../bw/pandafigur.js?v=20261130-blackwhite"></script><script src="../bw/zebrafigur.js?v=20261130-blackwhite"></script><script src="../bw/morph.js?v=20261130-blackwhite"></script><script src="../bw/bild.js?v=20261130-blackwhite"></script>
 <script>
 /* Spieleseite: Vorschaubilder und eigener Stand je Spiel */
 (function(){
@@ -102,7 +103,7 @@ function bild(cv,art){
   if(F)F.kindKlettern(g,325,150,2,{reach:0.4,mood:'happy',lh:{x:-12,y:-28},rh:{x:22,y:0}});
  }
 }
-document.querySelectorAll('[data-bild]').forEach(cv=>{try{if(cv.dataset.bild==='shop'){if(window.ShopBild)window.ShopBild(cv);}else if(cv.dataset.bild==='stadt'){if(window.StadtBild)window.StadtBild(cv);}else bild(cv,cv.dataset.bild);}catch(e){}});
+document.querySelectorAll('[data-bild]').forEach(cv=>{try{if(cv.dataset.bild==='shop'){if(window.ShopBild)window.ShopBild(cv);}else if(cv.dataset.bild==='stadt'){if(window.StadtBild)window.StadtBild(cv);}else if(cv.dataset.bild==='bw'){if(window.BWBild)window.BWBild(cv);}else bild(cv,cv.dataset.bild);}catch(e){}});
 })();
 </script>
 </body></html>
