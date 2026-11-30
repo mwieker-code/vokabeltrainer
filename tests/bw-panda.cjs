@@ -54,7 +54,14 @@ for(const id of [...D.parts.map(p=>p.id),'all']){
  const A=w.BWReise.ORTE[2];ok(d.getElementById('reise').textContent.includes(A.satz)&&/Weiter: Tanzania/.test(d.getElementById('reise').textContent),id+': Stempel China, weiter nach Tanzania');
  const punkte=O.score;d.getElementById('weiter').click();
  ok(B.G.kap===3&&w.BWZebra.O.mode==='play'&&w.BWZebra.O.score===punkte,id+': Zebra-Kapitel mit den Punkten');
+ {const r=B.saved().reise,ls=JSON.parse(w.localStorage.getItem('vt6:bw:v1')).reise;
+  ok(r&&r.kap===3&&r.part===id&&r.score===punkte&&r.stats.panda&&ls&&ls.kap===3&&ls.score===punkte,id+': Stand der Reise gespeichert (naechstes Kapitel, Punkte)');}
  d.getElementById('quit').click();
+ /* im Menue: Reise fortsetzen */
+ {const fb=d.getElementById('fortsetzen');ok(fb&&!fb.hidden&&/Kapitel 4/.test(fb.textContent)&&/Zebra Dash/.test(fb.textContent)&&fb.textContent.includes(punkte+' P'),id+': Menue zeigt „Reise fortsetzen“');
+  d.getElementById('weiterReise').click();
+  ok(B.G.mode==='play'&&B.G.kap===3&&B.G.part===id&&w.BWZebra.O.score===punkte&&B.G.stats.panda,id+': fortgesetzt beim Zebra mit den Punkten');
+  d.getElementById('quit').click();}
 }
 ok(B.saved().stempel.includes('panda'),'Stempel fuer den Panda');
 
@@ -103,6 +110,10 @@ P.zeiger(fake,200,P.laneY(1)+5);ok(O.ziel===1,'Finger waehlt den Weg');
 {let n=0;while(!(O.gate&&!O.gate.ergebnis&&O.x>O.gate.x-P.ruheStrecke())&&n++<400)tick();P.lane(1);const r=P.schildRechteck(O.gate,0);P.tipp(fake,r.x+r.b/2,r.y+r.h/2);ok(O.ziel===0,'Tippen auf ein Wortschild waehlt den Weg');P.lane(1);}
 P.taste(1,0.3);ok(O.ziel===2,'Pfeiltaste: ein Weg weiter');
 B.pause(true);const x0=O.x;P.update(0.5);ok(O.x===x0,'Pause haelt an');B.pause(false);P.update(0.05);ok(O.x>x0,'und weiter');
+/* Neu starten loescht den Stand */
+{d.getElementById('quit').click();if(!B.saved().reise)B.saved().reise={part:'all',kap:2,score:12,stats:{},missed:[]};B.showMenu();
+ ok(!d.getElementById('fortsetzen').hidden,'Fortsetzen sichtbar');d.getElementById('neuReise').click();
+ ok(B.saved().reise===null&&d.getElementById('fortsetzen').hidden&&JSON.parse(w.localStorage.getItem('vt6:bw:v1')).reise===null,'Neu starten: kein Fortsetzen mehr');}
 /* Musik */
 const Mu=w.BWMusik.STUECKE.panda;ok(Mu&&Mu.takte.length>=32&&Mu.takte[0].chord==='F'&&Mu.max>Mu.bpm,'eigenes Panda-Stueck in F-Dur');
 ok(Mu.takte.every(t=>t.melody.every(n=>n.n>=55&&n.n<=96&&n.step+n.len<=16)),'Panda-Noten im Takt');

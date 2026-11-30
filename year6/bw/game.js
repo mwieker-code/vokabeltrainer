@@ -27,8 +27,11 @@ const KAPITEL=[
  {id:'zebra',name:'Zebra',spiel:()=>window.BWZebra,titel:'Zebra Dash'}
 ];
 const FERTIG=KAPITEL.filter(k=>k.spiel).length;
-let saved={best:{},stempel:[]};
-try{const p=JSON.parse(localStorage.getItem(KEY));if(p&&p.best&&typeof p.best==='object')saved={best:p.best,stempel:Array.isArray(p.stempel)?p.stempel.filter(s=>typeof s==='string'):[]};}catch(e){}
+/* gespeichert: Bestwerte, Stempel und - nach jedem geschafften Kapitel - der Stand der Reise
+   (reise = {part, kap: naechstes Kapitel, score, stats, missed}) zum Fortsetzen */
+let saved={best:{},stempel:[],reise:null};
+const reiseOk=r=>!!(r&&typeof r==='object'&&(r.part==='all'||D.parts.some(p=>p.id===r.part))&&Number.isInteger(r.kap)&&r.kap>0&&r.kap<KAPITEL.length&&KAPITEL[r.kap].spiel&&typeof r.score==='number'&&r.score>=0);
+try{const p=JSON.parse(localStorage.getItem(KEY));if(p&&p.best&&typeof p.best==='object')saved={best:p.best,stempel:Array.isArray(p.stempel)?p.stempel.filter(s=>typeof s==='string'):[],reise:reiseOk(p.reise)?p.reise:null};}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(saved));}catch(e){}};
 const ORTE=()=>window.BWReise.ORTE;
 const toene=()=>{try{const p=JSON.parse(localStorage.getItem('vt:feedback:v1'));return !p||p.sound!==false;}catch(e){return true;}};
@@ -44,6 +47,15 @@ function start(id){
  Object.assign(G,{part:id,score:0,missed:new Map(),stats:{}});
  kapitel(G.startKap);
 }
+/* gespeicherte Reise am Anfang des naechsten Kapitels fortsetzen */
+function fortsetzen(){
+ const r=saved.reise;if(!reiseOk(r))return false;
+ Object.assign(G,{part:r.part,score:r.score,stats:r.stats&&typeof r.stats==='object'?r.stats:{},startKap:0,
+  missed:new Map((Array.isArray(r.missed)?r.missed:[]).filter(w=>w&&w.en&&w.de).map(w=>[w.en,w]))});
+ kapitel(r.kap);return true;
+}
+function reiseVergessen(){saved.reise=null;save();}
+function teilName(id){return id==='all'?'Ganze Unit 2':((D.parts.find(p=>p.id===id)||{}).name||id);}
 /* Groesse des Spielbilds (auch wenn die Leinwand gerade bildschirmfuellend ist) */
 function feld(){const c=$('spiel'),b=c&&c.parentElement;return b&&b.clientWidth?{w:b.clientWidth,h:b.clientHeight}:null;}
 function kapitel(n,intro){
@@ -72,7 +84,10 @@ function kapitelEnde(won){
  G.score=O.score;for(const [k,w] of O.missed)G.missed.set(k,w);
  G.stats[KAPITEL[G.kap].id]={k:O.k,best:O.best,jumps:O.jumps,extra:O.babys!=null?O.babys:O.gras!=null?O.gras:O.fish!=null?O.fish:O.krill};
  if(!won)return finish(false);
- const id=KAPITEL[G.kap].id;if(!saved.stempel.includes(id))saved.stempel.push(id);save();
+ const id=KAPITEL[G.kap].id;if(!saved.stempel.includes(id))saved.stempel.push(id);
+ /* Stand merken: beim naechsten Mal geht es mit dem naechsten Kapitel weiter */
+ saved.reise=G.kap+1<FERTIG?{part:G.part,kap:G.kap+1,score:G.score,stats:G.stats,missed:[...G.missed.values()].map(w=>({id:w.id,en:w.en,de:w.de,pos:w.pos}))}:null;
+ save();
  /* erst Karte und Stempel; die Verwandlung kommt danach, ohne Schnitt ins naechste Kapitel */
  karte();
 }
@@ -121,7 +136,9 @@ function finish(won){
  if(G.mode==='over')return;
  G.mode='over';document.body.classList.remove('morph','pausiert');
  const m=M();if(m&&won)m.stop();
- const alt=saved.best[G.part]||0,rekord=G.score>alt;if(rekord){saved.best[G.part]=G.score;save();}
+ const alt=saved.best[G.part]||0,rekord=G.score>alt;if(rekord)saved.best[G.part]=G.score;
+ if(won)saved.reise=null;   // Reise zu Ende: nichts mehr fortzusetzen
+ save();
  const o=$('over');if(!o)return;
  const missed=[...G.missed.values()],k=KAPITEL[G.kap],st=G.stats;
  const zeilen=[];
@@ -159,6 +176,15 @@ function showMenu(){
  zeige('menu');document.body.classList.remove('morph','pausiert');
  const m=M();if(m)m.stop();
  if(reise){reise.stop();reise=null;}if($('reise'))$('reise').hidden=true;
+ /* Reise fortsetzen */
+ let fb=$('fortsetzen');const r=saved.reise;
+ if(!fb&&$('kapitel')){fb=document.createElement('div');fb.id='fortsetzen';fb.className='fortsetzen';$('kapitel').before(fb);}
+ if(fb){fb.hidden=!r;
+  if(r){const k=KAPITEL[r.kap];
+   fb.innerHTML='<button id="weiterReise" class="go"><b>▶ Reise fortsetzen</b><span>Kapitel '+(r.kap+1)+' · '+esc(k.titel)+' · '+esc(teilName(r.part))+' · '+r.score+' P</span></button>'
+    +'<button id="neuReise" class="neu">Neu starten</button>';
+   $('weiterReise').onclick=fortsetzen;
+   $('neuReise').onclick=()=>{reiseVergessen();G.startKap=0;showMenu();};}}
  const kb=$('kapitel');
  if(kb){kb.innerHTML=KAPITEL.map((k,n)=>'<li><button data-kap="'+n+'"'+(k.spiel?'':' disabled')+' aria-pressed="'+(n===G.startKap)+'"><b>'+(n+1)+' · '+esc(k.name)+'</b><span>'+esc(k.titel||ORTE()[n].ort)+' · '+esc(k.status||ORTE()[n].ort)+'</span></button></li>').join('');
   kb.querySelectorAll('[data-kap]').forEach(b=>b.onclick=()=>{if(b.disabled)return;G.startKap=+b.dataset.kap;showMenu();});}
@@ -222,5 +248,5 @@ if(cv){
 }
 if(window.BWMusik)window.BWMusik._wieder=()=>{if(G.mode==='play')window.BWMusik.spiele(KAPITEL[G.kap].id);};
 showMenu();
-window.BWGame={G,start,finish,showMenu,weiter,pause,musikUmschalten,saved:()=>saved,KAPITEL,FERTIG};
+window.BWGame={G,start,fortsetzen,finish,showMenu,weiter,pause,musikUmschalten,saved:()=>saved,KAPITEL,FERTIG};
 })();
