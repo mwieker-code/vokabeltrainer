@@ -88,6 +88,8 @@ d.dispatchEvent(new w.KeyboardEvent('keydown',{key:'1'}));ok(O.ty===R.laneY(0),'
 R.steerTo(-999);ok(O.ty>=R.SURF()-70,'Ziel nicht ueber den Himmel hinaus');R.steerTo(99999);ok(O.ty<=R.BED(),'Ziel nicht unter den Grund');
 B.pause(true);const x0=O.gate.x;R.update(0.5);ok(O.gate.x===x0&&d.body.classList.contains('pausiert'),'Pause haelt an');B.pause(false);R.update(0.05);ok(O.gate.x<x0,'und weiter');
 /* noch versteckt */
-ok(!fs.readFileSync(path.join(root,'assets/learning.js'),'utf8').includes('href="bw/"'),'noch keine Kachel in Year 6');
+{const hub=fs.readFileSync(path.join(root,'year6/games/index.html'),'utf8');ok(hub.includes('href="../bw/"')&&hub.includes('../bw/bild.js?v='),'Kachel auf der Games-Seite von Year 6');
+ ok(!fs.readFileSync(path.join(root,'year9/games/index.html'),'utf8').includes('../bw/'),'nur in Year 6');
+ ok(d.querySelector('header a').getAttribute('href')==='../games/','Weg zurueck zur Games-Seite');}
 ok(/data-eigenes-design/.test(fs.readFileSync(path.join(dir,'index.html'),'utf8')),'eigenes Design');
 console.log('bw: '+checks+' Pruefungen bestanden');

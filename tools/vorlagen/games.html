@@ -100,7 +100,7 @@ function bild(cv,art){
   if(F)F.kindKlettern(g,325,150,2,{reach:0.4,mood:'happy',lh:{x:-12,y:-28},rh:{x:22,y:0}});
  }
 }
-document.querySelectorAll('[data-bild]').forEach(cv=>{try{if(cv.dataset.bild==='shop'){if(window.ShopBild)window.ShopBild(cv);}else if(cv.dataset.bild==='stadt'){if(window.StadtBild)window.StadtBild(cv);}else bild(cv,cv.dataset.bild);}catch(e){}});
+document.querySelectorAll('[data-bild]').forEach(cv=>{try{if(cv.dataset.bild==='shop'){if(window.ShopBild)window.ShopBild(cv);}else if(cv.dataset.bild==='stadt'){if(window.StadtBild)window.StadtBild(cv);}else if(cv.dataset.bild==='bw'){if(window.BWBild)window.BWBild(cv);}else bild(cv,cv.dataset.bild);}catch(e){}});
 })();
 </script>
 </body></html>

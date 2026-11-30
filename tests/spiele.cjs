@@ -32,6 +32,13 @@ for(const f of FAECHER){
  hw.localStorage.setItem(f.schluessel+':kick:v1',JSON.stringify({best:{x:510},tours:{x:2}}));
  for(const m of hub.matchAll(/<script(?: src="([^"?]+)[^"]*")?>([\s\S]*?)<\/script>/g))hw.eval(m[1]?fs.readFileSync(path.resolve(root,f.dir,'games',m[1]),'utf8'):m[2]);
  ok(/Bestwert 340 P · 3× im Ziel/.test(hw.document.querySelector('[data-stand="sled"]').textContent)&&/Noch nicht gespielt/.test(hw.document.querySelector('[data-stand="climb"]').textContent)&&/Bestwert 510 P · 2× Tour geschafft/.test(hw.document.querySelector('[data-stand="kick"]').textContent),f.fach+': Spieleseite zeigt den eigenen Stand');
+ if(f.dir==='year6'){
+  const hw2=new JSDOM(hub,{runScripts:'outside-only',url:'https://example.org/year6/games/',virtualConsole:new VirtualConsole()}).window;
+  hw2.localStorage.setItem('vt6:bw:v1',JSON.stringify({best:{all:245},stempel:['pinguin','orca'],reise:{part:'all',kap:2,score:245,stats:{},missed:[]}}));
+  for(const m of hub.matchAll(/<script(?: src="([^"?]+)[^"]*")?>([\s\S]*?)<\/script>/g))hw2.eval(m[1]?fs.readFileSync(path.resolve(root,f.dir,'games',m[1]),'utf8'):m[2]);
+  ok(hub.includes('href="../bw/"')&&hw2.document.querySelector('[data-stand="bw"]').textContent==='2/4 Stempel · Bestwert 245 P · Weiter bei Kapitel 3','Year 6: Black & White auf der Spieleseite mit Stand');
+  ok(typeof hw2.BWBild==='function'&&typeof hw2.BWMorph.orcaForm==='function'&&typeof hw2.ZebraFigur.seite==='function','Year 6: Vorschaubild mit allen Figuren');
+ }else ok(!hub.includes('../bw/'),f.fach+': kein Black & White');
  for(const spiel of ['sled','climb','kick']){
   const w=laden(f.dir,spiel),d=w.document,S=spiel==='sled'?w.SledGame:spiel==='kick'?w.KickGame:w.ClimbGame;
   ok(d.querySelector('header a').getAttribute('href')==='../games/'&&d.title.includes(f.fach),f.fach+' '+spiel+': Titel und Weg zur Spieleseite');
