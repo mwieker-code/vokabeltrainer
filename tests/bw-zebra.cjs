@@ -42,6 +42,7 @@ for(const id of [...D.parts.map(p=>p.id),'all']){
  d.getElementById('weiter').click();
  const t=d.getElementById('over').textContent;
  ok(B.G.mode==='over'&&/Etappe geschafft/.test(t)&&/Zebra: 16\/16/.test(t)&&/Alle vier Stempel/.test(t),id+': Ergebnis der ganzen Reise');
+ ok(B.saved().reise===null,id+': Reise zu Ende, nichts mehr fortzusetzen');
  d.getElementById('toMenu').click();
 }
 ok(B.saved().stempel.includes('zebra'),'Stempel fuer das Zebra');
