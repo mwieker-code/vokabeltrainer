@@ -41,3 +41,20 @@
 :where(html:not([data-thema="hell"])) .task .sentence-pieces li{background:#241D34;color:#DBCEFF;border:1px solid #4B3D60}
 :where(html:not([data-thema="hell"])) .task .task-material{background:#172022;color:#BDDEEA}
 :where(html:not([data-thema="hell"])) .task .task-note{color:#C0D4DC}
+:where(html:not([data-thema="hell"])) [data-group="determiners"]{--tile:#141F29}
+:where(html:not([data-thema="hell"])) [data-group="pronouns"]{--tile:#201C2C}
+:where(html:not([data-thema="hell"])) [data-group="s-form"]{--tile:#0F231C}
+:where(html:not([data-thema="hell"])) [data-group="of-form"]{--tile:#261A00}
+:where(html:not([data-thema="hell"])) [data-group="apostrophe"]{--tile:#2A181F}
+:where(html:not([data-thema="hell"])) [data-group="who-which"]{--tile:#0F2125}
+:where(html:not([data-thema="hell"])) [data-group="that"]{--tile:#2A190C}
+:where(html:not([data-thema="hell"])) [data-group="join"]{--tile:#1C2109}
+:where(html:not([data-thema="hell"])) [data-group="word-for"]{--tile:#1B1D2C}
+:where(html:not([data-thema="hell"])) [data-group="word-order"]{--tile:#2A181F}
+:where(html:not([data-thema="hell"])) a.topic[href="possessives/"]{background:#151E26;border-color:#2D465E}
+:where(html:not([data-thema="hell"])) a.topic[href="relative-clauses/"]{background:#14201C;border-color:#264C3E}
+:where(html:not([data-thema="hell"])) .tabelle th,:where(html:not([data-thema="hell"])) .tabelle td{border-bottom:1px solid #313B3F}
+:where(html:not([data-thema="hell"])) .tabelle thead th{color:#BED3DE;border-bottom:2px solid #33444B}
+:where(html:not([data-thema="hell"])) .tabelle tbody th{color:#A8DDE7}
+:where(html:not([data-thema="hell"])) .tabelle b{color:#FFBBB3}
+:where(html:not([data-thema="hell"])) .merke{background:#241A01;border-left:4px solid #6F5433}
