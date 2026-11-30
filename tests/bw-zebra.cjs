@@ -24,7 +24,7 @@ ok(Z.xAus(0,Z.Z0)<Z.xAus(1,Z.Z0)&&Z.xAus(1,Z.Z0)<Z.xAus(2,Z.Z0)&&Z.yAus(40)<Z.yA
 for(const id of [...D.parts.map(p=>p.id),'all']){
  d.querySelector('[data-kap="3"]').click();d.querySelector('[data-part="'+id+'"]').click();
  ok(B.G.mode==='play'&&B.G.kap===3&&O.mode==='play'&&/^Tor 1\/16/.test(d.getElementById('floe').textContent),id+': Zebra-Kapitel laeuft');
- ok(/Tippe auf das richtige Wort/.test(d.getElementById('hint').textContent),id+': Hinweis');
+ ok(/Tippe auf das richtige Wort oder wische/.test(d.getElementById('hint').textContent),id+': Hinweis');
  for(let k=0;k<Z.GOAL;k++){
   const g=O.gate;
   ok(g.opts.length===3&&g.opts.filter(o=>o.w===O.q).length===1,id+': genau ein richtiges Tor');
@@ -75,11 +75,16 @@ d.querySelector('[data-kap="3"]').click();d.querySelector('[data-part="y6u2-part
 {O.hearts=3;let max=0;const k=O.k;while(O.k===k&&O.mode==='play'){O.items=O.items.filter(i=>i.typ==='gras');if(O.gate&&!O.gate.ergebnis)Z.lane(falsch());max=Math.max(max,O.angriff);tick();}
  ok(max>Z.ANGRIFF*0.9&&O.angriff<max,'falsches Tor: Sprungangriff des Loewen');O.hearts=3;}
 /* Steuerung */
-{Z.lane(1);tick(20);Z.tipp(fake,330,300);ok(O.ziel===2,'Tippen rechts: rechter Pfad');Z.tipp(fake,20,300);ok(O.ziel===0,'Tippen links: linker Pfad');
- {let n=0;while(!(O.gate&&!O.gate.ergebnis)&&n++<200)tick();const ry=Z.reiheY(O.gate);Z.lane(1);Z.tipp(fake,180-116,ry+20);ok(O.ziel===0,'Tippen auf das linke Wortschild');Z.tipp(fake,180+116,ry+20);ok(O.ziel===2,'Tippen auf das rechte Wortschild');}
+{Z.lane(1);tick(20);Z.tipp(fake,330,300);ok(O.ziel===1,'erst beim Loslassen zaehlt das Tippen');Z.wisch(fake,330,330);ok(O.ziel===2,'Tippen rechts: rechter Pfad');Z.tipp(fake,20,300);Z.wisch(fake,20,20);ok(O.ziel===0,'Tippen links: linker Pfad');
+ {let n=0;while(!(O.gate&&!O.gate.ergebnis)&&n++<200)tick();const ry=Z.reiheY(O.gate);Z.lane(1);Z.tipp(fake,180-116,ry+20);Z.wisch(fake,64,64);ok(O.ziel===0,'Tippen auf das linke Wortschild');Z.tipp(fake,180+116,ry+20);Z.wisch(fake,296,296);ok(O.ziel===2,'Tippen auf das rechte Wortschild');}
  Z.lane(1);tick(20);Z.tipp(fake,180,300);Z.wisch(fake,180,260);ok(O.ziel===2,'nach rechts wischen');
  Z.tipp(fake,180,300);Z.wisch(fake,180,100);ok(O.ziel===0||O.ziel===1,'nach links wischen');
  Z.lane(1);Z.tipp(fake,180,300);Z.wisch(fake,180,190);ok(O.ziel===1,'kleine Bewegung ist kein Wischen');
+ /* Wischen wirkt schon waehrend des Ziehens, auch ueber zwei Pfade; Loslassen aendert dann nichts mehr */
+ Z.lane(0);Z.tipp(fake,40,300);Z.zeiger(fake,70,302);ok(O.ziel===1,'beim Ziehen nach rechts: sofort ein Pfad weiter');
+ Z.zeiger(fake,120,303);ok(O.ziel===1,'ein normaler Wisch: nur ein Pfad');Z.zeiger(fake,165,303);ok(O.ziel===2,'langer Wisch: noch ein Pfad');Z.wisch(fake,40,100);ok(O.ziel===2,'Loslassen nach dem Wischen: kein zusaetzlicher Tipp');
+ Z.tipp(fake,300,300);Z.zeiger(fake,260,300);ok(O.ziel===1,'Wischen nach links, auch auf der rechten Seite begonnen');Z.wisch(fake,300,260);
+ Z.zeiger(fake,20,300);ok(O.ziel===1,'Maus ohne Druck: keine Bewegung');
  d.querySelector('#choices [data-lane="2"]').click();ok(O.ziel===2,'Knopf waehlt den Pfad');
  d.dispatchEvent(new w.KeyboardEvent('keydown',{key:'1'}));ok(O.ziel===0,'Zifferntaste');
  d.dispatchEvent(new w.KeyboardEvent('keydown',{key:'ArrowRight'}));ok(O.ziel===1,'Pfeiltaste: ein Pfad weiter');

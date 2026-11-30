@@ -33,7 +33,7 @@ const ruhig=typeof matchMedia==='function'?matchMedia('(prefers-reduced-motion: 
 
 const O={mode:'aus',intro:false,H:600,k:0,hearts:HEARTS,score:0,streak:0,best:0,dist:0,lane:1,ziel:1,lauf:0,stolpern:0,schwung:0,
  time:0,items:[],gate:null,deko:[],pops:[],parts:[],q:null,queue:[],pool:[],missed:new Map(),gras:0,jumps:0,onEnd:null,onFrage:null,
- anim:0,frageT:0,laneDown:1,gebruell:0,loeweSeite:1,angriff:0,sprung:0,spruenge:0,schlucht:0};
+ anim:0,frageT:0,druck:null,gebruell:0,loeweSeite:1,angriff:0,sprung:0,spruenge:0,schlucht:0};
 
 /* Perspektive: Horizont, Boden beim Zebra, Groesse nach Entfernung */
 const HZ=()=>O.H*0.33,YZ=()=>O.H*0.9;
@@ -49,7 +49,7 @@ const ruheStrecke=()=>grundTempo()*MINREAD+6;
 /* ---------------------------------------------------------------- Ablauf */
 function start(opt){
  Object.assign(O,{mode:'play',intro:false,H:opt.H||O.H,k:0,hearts:HEARTS,score:opt.score||0,streak:0,best:0,dist:0,lane:1,ziel:1,lauf:0,stolpern:0,schwung:0,
-  time:0,items:[],gate:null,deko:[],pops:[],parts:[],missed:new Map(),gras:0,jumps:0,anim:0,gebruell:0,angriff:0,sprung:0,spruenge:0,schlucht:0,laneDown:1,
+  time:0,items:[],gate:null,deko:[],pops:[],parts:[],missed:new Map(),gras:0,jumps:0,anim:0,gebruell:0,angriff:0,sprung:0,spruenge:0,schlucht:0,druck:null,
   onEnd:opt.onEnd||null,onFrage:opt.onFrage||null,pool:opt.words,queue:mische(opt.words)});
  for(let d=0;d<FERN+10;d+=7)dekoAn(d);
  abschnitt(Z0+12);
@@ -91,14 +91,26 @@ const sprungHoehe=()=>{if(O.sprung<=0)return 0;const d=O.mode==='ziel'?SPRUNG*1.
 function lane(i){if(O.mode!=='play')return false;O.ziel=clamp(i|0,0,2);return true;}
 function schritt(d){if(O.mode!=='play')return;O.ziel=clamp(O.ziel+(d>0?1:-1),0,2);}
 function punkt(cv,cx,cy){const r=cv.getBoundingClientRect();return {x:(cx-r.left)/r.width*W,y:(cy-r.top)/r.width*W};}
-/* Tippen: linke, mittlere, rechte Bildseite */
-function tipp(cv,cx,cy){if(O.mode!=='play')return;O.laneDown=O.ziel;const p=punkt(cv,cx,cy);
+/* Finger: Wischen wirkt sofort beim Ziehen (ein Pfad; ein langer Wisch auch zwei);
+   ohne Ziehen zaehlt beim Loslassen das Tippen: Wortschild oder Bildseite. */
+function tipp(cv,cx,cy){if(O.mode!=='play'||!cv)return;const p=punkt(cv,cx,cy);O.druck={x:p.x,y:p.y,lx:p.x,bewegt:false};}
+function zeiger(cv,cx,cy){
+ const d=O.druck;if(!d||O.mode!=='play'||!cv)return;const p=punkt(cv,cx,cy),dx=p.x-d.lx;
+ if(Math.abs(dx)>=(d.bewegt?90:22)){schritt(dx);d.lx=p.x;d.bewegt=true;}   // erster Pfad sofort, ein weiterer erst nach langem Wisch
+}
+function wisch(cv,x0,x1){
+ const d=O.druck;O.druck=null;if(O.mode!=='play'||!cv||!d||d.bewegt)return;
+ /* falls keine Zwischenbewegung gemeldet wurde: Wisch aus Start und Ende */
+ const r=cv.getBoundingClientRect(),dx=(x1-x0)/r.width*W;
+ if(Math.abs(dx)>=26){schritt(dx);return;}
+ tippZiel(d.x,d.y);
+}
+function tippZiel(x,y){
  /* direkt auf ein Wortschild getippt? sonst die Bildseite (die Schilder stehen in denselben Spalten) */
  const r=O.gate&&!O.gate.ergebnis?reiheY(O.gate):null;
- if(r!=null&&p.y>r-10&&p.y<r+50){for(let i=0;i<3;i++){const x=W/2+(i-1)*116;if(Math.abs(p.x-x)<58){O.ziel=i;return;}}}
- O.ziel=p.x<W/3?0:p.x>W*2/3?2:1;}
-/* Wischen: ein Pfad nach links oder rechts */
-function wisch(cv,x0,x1){if(O.mode!=='play'||!cv)return;const r=cv.getBoundingClientRect(),dx=(x1-x0)/r.width*W;if(Math.abs(dx)<26)return;O.ziel=clamp(O.laneDown+(dx>0?1:-1),0,2);}
+ if(r!=null&&y>r-10&&y<r+50){for(let i=0;i<3;i++){const sx=W/2+(i-1)*116;if(Math.abs(x-sx)<58){O.ziel=i;return;}}}
+ O.ziel=x<W/3?0:x>W*2/3?2:1;
+}
 
 /* ------------------------------------------------------------- Auswertung */
 function tor(){
@@ -403,7 +415,7 @@ function zeichne(cv,breite,hoehe){
 }
 const pose=()=>({x:zebraX(),y:YZ(),k:ZK,rot:0,hoehe:170,figur:(c,x,y,k)=>window.ZebraFigur&&window.ZebraFigur.hinten(c,x,y,k,{lauf:O.lauf})});
 
-window.BWZebra={O,start,update,zeichne,lane,schritt,tipp,wisch,pose,reiheY,ANGRIFF,SPRUNG,ZIEL_T,sprungHoehe,xAus,yAus,sk,HZ,YZ,Z0,GOAL,HEARTS,MINREAD,speed,grundTempo,ruheStrecke,mult,LANE_COL,LANE_ZEICHEN,
- ding:'Tor',hinweis:'Tippe auf das richtige Wort (oder wische) · durch das richtige Tor galoppieren – der Löwe ist dir auf den Fersen! | Tastatur: ← → oder 1 2 3 · P = Pause',
+window.BWZebra={O,start,update,zeichne,lane,schritt,tipp,zeiger,wisch,pose,reiheY,ANGRIFF,SPRUNG,ZIEL_T,sprungHoehe,xAus,yAus,sk,HZ,YZ,Z0,GOAL,HEARTS,MINREAD,speed,grundTempo,ruheStrecke,mult,LANE_COL,LANE_ZEICHEN,
+ ding:'Tor',hinweis:'Tippe auf das richtige Wort oder wische nach links/rechts · durch das richtige Tor galoppieren – der Löwe ist dir auf den Fersen! | Tastatur: ← → oder 1 2 3 · P = Pause',
  pause(an){if(an&&O.mode==='play')O.mode='pause';else if(!an&&O.mode==='pause')O.mode='play';}};
 })();
