@@ -219,6 +219,12 @@ export function init(canvas,welt,opts={}){
     for(let y=0;y<2.6;y+=0.3)S.add(V.zyl,mat(x,KANTE+y+0.15,z,0.07,0.3,0.07),(y/0.3)%2<1?'#111111':'#F4F4F0');
     BLINK.add(V.kugel,mat(x,KANTE+2.85,z,0.22,0.22,0.22),'#FFFFFF');}
   }}
+ /* Bodenwellen: gelb-schwarz gestreift, mit weissen Dreiecken davor */
+ for(const hb of welt.huckel||[]){
+  const n=10;for(let i=0;i<n;i++){const q1=-H+i*(2*H)/n,q2=-H+(i+1)*(2*H)/n,f=i%2?'#1E1E1E':'#F2C230';
+   if(hb.quer)S.quader(hb.x+q1,0,hb.z-0.45,hb.x+q2,0.11,hb.z+0.45,f);else S.quader(hb.x-0.45,0,hb.z+q1,hb.x+0.45,0.11,hb.z+q2,f);}
+  for(const sd of [-1,1])for(let i=0;i<4;i++){const q=-H+1.2+i*1.6+(sd>0?H:0),a=sd*2.2;
+   const x=hb.quer?hb.x+q:hb.x+a,z=hb.quer?hb.z+a:hb.z+q;MK.add(V.kegel4,mat(x,0.026,z,0.35,0.01,0.55,0,hb.quer?0:Math.PI/2,0),'#F4F4F0');}}
  scene.add(MK.mesh(new THREE.MeshLambertMaterial({vertexColors:true,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2})));
  const blinkMat=new THREE.MeshBasicMaterial({color:'#FFB020'});
  if(!BLINK.leer())scene.add(BLINK.mesh(blinkMat));
@@ -666,11 +672,11 @@ export function init(canvas,welt,opts={}){
  const KART=[kart('#E9573F',1),kart('#1F78B4',2)];
  KART.forEach(k=>k.visible=false);
  function kartSetzen(m,s,t){
-  const u=m.userData;m.visible=true;m.position.set(s.x,0,s.z);m.rotation.y=-s.h;
+  const u=m.userData;m.visible=true;m.position.set(s.x,s.y||0,s.z);m.rotation.y=-(s.h+(s.drift||0));
   u.raeder.forEach(r=>r.rotation.x=-(s.rad||0));
   u.lenk.forEach(h=>h.rotation.y=-(s.lenk||0)*0.45);
   u.k.rotation.z=-(s.lenk||0)*Math.min(1,Math.abs(s.v||0)/14)*0.06;
-  u.k.rotation.x=(s.stoss?0.05:0)+Math.sin(t*30)*0.004*Math.min(1,Math.abs(s.v||0)/5);
+  u.k.rotation.x=(s.stoss?0.05:0)+Math.sin(t*30)*0.004*Math.min(1,Math.abs(s.v||0)/5)-((s.luft||0)>0?0.1:0);
   u.k.position.y=Math.abs(Math.sin(t*22))*0.012*Math.min(1,Math.abs(s.v||0)/6);
   u.helm.rotation.y=(s.lenk||0)*0.25;
   u.flamme.visible=(s.boost||0)>0;if(u.flamme.visible){u.flamme.scale.set(1,0.8+Math.random()*0.6,1);}
@@ -714,6 +720,46 @@ export function init(canvas,welt,opts={}){
    u.beine[0].rotation.x=sw*0.5;u.beine[1].rotation.x=-sw*0.5;u.arme[0].rotation.x=-sw*0.4;u.arme[1].rotation.x=sw*0.4;u.k.position.y=Math.abs(Math.cos(p.ph))*0.03;}
  }
 
+ /* ===== Reifenspuren beim Driften ===== */
+ const SP_MAX=1400,spPos=new Float32Array(SP_MAX*6*3);
+ const spGeo=new THREE.BufferGeometry();spGeo.setAttribute('position',new THREE.BufferAttribute(spPos,3));spGeo.setDrawRange(0,0);
+ const spMesh=new THREE.Mesh(spGeo,new THREE.MeshBasicMaterial({color:'#1A1A1A',transparent:true,opacity:0.45,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,side:THREE.DoubleSide}));
+ spMesh.frustumCulled=false;scene.add(spMesh);
+ let spN=0;const spAlt=[[null,null],[null,null]];
+ function spurSegment(a,b){
+  const dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz);if(l<0.05||l>3)return;
+  const nx=-dz/l*0.11,nz=dx/l*0.11,i=(spN%SP_MAX)*18,y=0.03;
+  const p=[a[0]-nx,y,a[1]-nz,b[0]-nx,y,b[1]-nz,b[0]+nx,y,b[1]+nz,a[0]-nx,y,a[1]-nz,b[0]+nx,y,b[1]+nz,a[0]+nx,y,a[1]+nz];
+  spPos.set(p,i);spN++;spGeo.setDrawRange(0,Math.min(spN,SP_MAX)*6);spGeo.attributes.position.needsUpdate=true;}
+ function spuren(i,s,dt){
+  const h=s.h+(s.drift||0),fx=Math.sin(h),fz=-Math.cos(h),rx=Math.cos(h),rz=Math.sin(h);
+  const hinten=[-1,1].map(q=>[s.x-fx*0.85+rx*0.74*q,s.z-fz*0.85+rz*0.74*q]);
+  const an=s.rutscht&&!(s.luft>0);
+  hinten.forEach((p,j)=>{if(an&&spAlt[i][j])spurSegment(spAlt[i][j],p);spAlt[i][j]=an?p:null;});
+  if(an&&Math.random()<dt*25)partikel('staub',hinten[Math.random()<0.5?0:1][0],0.2,hinten[0][1],1);
+  if(s.landung)partikel('staub',s.x,0.15,s.z,10);
+ }
+ /* ===== Partikel: Funken, Staub, Konfetti ===== */
+ const PT_MAX=900,ptPos=new Float32Array(PT_MAX*3),ptFarbe=new Float32Array(PT_MAX*3),pt=[];
+ const ptGeo=new THREE.BufferGeometry();ptGeo.setAttribute('position',new THREE.BufferAttribute(ptPos,3));ptGeo.setAttribute('color',new THREE.BufferAttribute(ptFarbe,3));ptGeo.setDrawRange(0,0);
+ const ptTex=(()=>{const c=document.createElement('canvas');c.width=c.height=32;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(4,8,24,16);const t=new THREE.CanvasTexture(c);return t;})();
+ const ptMesh=new THREE.Points(ptGeo,new THREE.PointsMaterial({size:0.32,vertexColors:true,map:ptTex,transparent:true,alphaTest:0.3,sizeAttenuation:true}));ptMesh.frustumCulled=false;scene.add(ptMesh);
+ const KONFETTI=['#E9573F','#FFC845','#2E9E4F','#1F78B4','#D770AD','#FFFFFF'];
+ function partikel(art,x,y,z,n,farbe){
+  for(let i=0;i<n;i++){if(pt.length>=PT_MAX)pt.shift();
+   const a=Math.random()*Math.PI*2,r=Math.random();
+   if(art==='funken')pt.push({x,y,z,vx:Math.cos(a)*(3+r*4),vy:2+Math.random()*4,vz:Math.sin(a)*(3+r*4),g:14,leben:0.35+Math.random()*0.3,f:Math.random()<0.5?'#FFD54F':'#FF8F00'});
+   else if(art==='staub')pt.push({x:x+(Math.random()-0.5)*0.4,y,z:z+(Math.random()-0.5)*0.4,vx:(Math.random()-0.5)*1.2,vy:0.6+Math.random()*0.8,vz:(Math.random()-0.5)*1.2,g:-0.2,leben:0.6+Math.random()*0.5,f:'#C9C2B5'});
+   else pt.push({x:x+(Math.random()-0.5)*2,y:y+Math.random(),z:z+(Math.random()-0.5)*2,vx:Math.cos(a)*(1+r*5),vy:5+Math.random()*7,vz:Math.sin(a)*(1+r*5),g:6,luft:1.6,leben:2.6+Math.random()*1.4,f:farbe||KONFETTI[i%KONFETTI.length]});}
+ }
+ function partikelSchritt(dt){
+  for(let i=pt.length-1;i>=0;i--){const p=pt[i];p.leben-=dt;if(p.leben<=0||p.y<-0.2){pt.splice(i,1);continue;}
+   if(p.luft){p.vx*=1-p.luft*dt;p.vz*=1-p.luft*dt;p.vy=Math.max(p.vy-p.g*dt,-1.6);p.x+=Math.sin(p.leben*7)*0.02;}else p.vy-=p.g*dt;
+   p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;if(p.y<0.03){p.y=0.03;p.vy=0;p.vx*=0.8;p.vz*=0.8;}}
+  pt.forEach((p,i)=>{ptPos[i*3]=p.x;ptPos[i*3+1]=p.y;ptPos[i*3+2]=p.z;_c.set(p.f);ptFarbe[i*3]=_c.r;ptFarbe[i*3+1]=_c.g;ptFarbe[i*3+2]=_c.b;});
+  ptGeo.setDrawRange(0,pt.length);ptGeo.attributes.position.needsUpdate=true;ptGeo.attributes.color.needsUpdate=true;
+ }
+
  /* ===== Zeichnen ===== */
  let zuletzt=0;
  function resize(){const w=canvas.clientWidth||300,h=canvas.clientHeight||300;renderer.setSize(w,h,false);}
@@ -731,7 +777,8 @@ export function init(canvas,welt,opts={}){
   blinkMat.color.set(Math.sin(t*4)>0?'#FFB020':'#6A4A10');
   /* Start-Ampel */
   const cd=st.countdown;startLichter.forEach((m,i)=>m.color.set(cd==null?'#331111':cd<=0?'#30D158':(3-cd)>=i?'#FF3B30':'#331111'));
-  KART.forEach((m,i)=>{const s=st.karts&&st.karts[i];if(!s){m.visible=false;return;}kartSetzen(m,s,t);});
+  KART.forEach((m,i)=>{const s=st.karts&&st.karts[i];if(!s){m.visible=false;return;}kartSetzen(m,s,t);spuren(i,s,dt);});
+  partikelSchritt(dt);
   if(st.pfeil){PFEIL.visible=true;PFEIL.position.set(st.pfeil.x,3.2+Math.sin(t*4)*0.3,st.pfeil.z);PFEIL.rotation.y=-st.pfeil.h;}else PFEIL.visible=false;
   const views=st.views||[];
   if(views.length>1){
@@ -743,7 +790,7 @@ export function init(canvas,welt,opts={}){
   if(views[0]){kamera(views[0],w/h);renderer.render(scene,camera);}
  }
  function weg(){scene.traverse(o=>{if(o.geometry)o.geometry.dispose();const m=o.material;(Array.isArray(m)?m:m?[m]:[]).forEach(x=>{if(x.map)x.map.dispose();x.dispose();});});renderer.dispose();}
- return {frame,resize,strecke,renderer,weg,atlas:{genutzt:AG.y+AG.zeile,hoehe:AG.c.height}};
+ return {frame,resize,strecke,renderer,weg,partikel,atlas:{genutzt:AG.y+AG.zeile,hoehe:AG.c.height}};
 }
 window.StadtRender={init};
 window.dispatchEvent(new Event('stadtrender'));
