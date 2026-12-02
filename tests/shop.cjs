@@ -26,8 +26,9 @@ ok(stand.pruefsumme===pruef,'Spieldateien geaendert: Versionsnummer in year6/sho
 ok(fs.readFileSync(path.join(root,'year6/games/index.html'),'utf8').includes('../shop/bild.js?v='+fassung),'Titelbild auf der Spieleseite');
 ok(/data-eigenes-design/.test(html)&&d.querySelector('header a').getAttribute('href')==='../games/','eigenes Design, Weg zur Spieleseite');
 ok(/from '\.\.\/schule\/vendor\/three\.module\.min\.js'/.test(fs.readFileSync(path.join(dir,'render.js'),'utf8')),'three.js aus dem Schul-Spiel');
-/* Das Spiel ist englisch; nur der Kasten fuer Lehrkraefte bleibt deutsch */
-{const kopie=d.body.cloneNode(true);kopie.querySelectorAll('.lehrkraft,script').forEach(e=>e.remove());
+/* Das Spiel ist englisch */
+ok(!d.querySelector('.lehrkraft')&&!/Lehrkr/.test(html),'keine Hinweise fuer Lehrkraefte');
+{const kopie=d.body.cloneNode(true);kopie.querySelectorAll('script').forEach(e=>e.remove());
  const t=kopie.textContent+' '+[...kopie.querySelectorAll('[aria-label],[placeholder]')].map(e=>(e.getAttribute('aria-label')||'')+' '+(e.getAttribute('placeholder')||'')).join(' ');
  ok(!/[äöüÄÖÜß]|\b(und|oder|der|die|das|nicht|Spiel|Ware|Korb|Kasse)\b/.test(t),'Menue und Spielflaeche ohne deutsche Texte');}
 ok(['liste','hoeren','budget','rezept','wo','detektiv','duell','frei'].every(m=>d.querySelector('[data-modus="'+m+'"]')),'acht Spielarten im Menue');
