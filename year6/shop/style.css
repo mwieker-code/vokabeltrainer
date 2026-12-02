@@ -52,10 +52,6 @@ fieldset input[type=text],fieldset select{border:1px solid rgba(255,255,255,.3);
 .teams input{width:100%}
 ul.steuerung{margin:0;padding:12px 16px 12px 34px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:18px;font-size:15px}
 ul.steuerung li{margin:3px 0}
-.lehrkraft{margin-top:12px;background:var(--papier);color:var(--ink);border-radius:18px;padding:12px 16px}
-.lehrkraft summary{font-weight:800;cursor:pointer}
-.lehrkraft ul{padding-left:20px;margin:8px 0 2px;font-size:15px}
-.lehrkraft li{margin:6px 0}
 
 /* ---------- Spiel: ganzer Bildschirm ---------- */
 #stage{position:fixed;inset:0;z-index:5;background:#BFE3F5;touch-action:none;user-select:none;-webkit-user-select:none;color:var(--ink)}

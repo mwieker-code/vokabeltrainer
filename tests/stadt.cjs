@@ -20,7 +20,8 @@ const spiele=fs.readFileSync(path.join(root,'year6/games/index.html'),'utf8');
 ok(spiele.includes('href="../stadt/"')&&spiele.includes('../stadt/bild.js?v='+fassung),'Kachel und Titelbild auf der Spieleseite');
 ok(/data-eigenes-design/.test(html)&&d.querySelector('header a').getAttribute('href')==='../games/','eigenes Design, Weg zur Spieleseite');
 ok(/from '\.\.\/schule\/vendor\/three\.module\.min\.js'/.test(fs.readFileSync(path.join(dir,'render.js'),'utf8')),'three.js aus dem Schul-Spiel');
-{const kopie=d.body.cloneNode(true);kopie.querySelectorAll('.lehrkraft,script').forEach(e=>e.remove());
+ok(!d.querySelector('.lehrkraft')&&!/Lehrkr/.test(html),'keine Hinweise fuer Lehrkraefte');
+{const kopie=d.body.cloneNode(true);kopie.querySelectorAll('script').forEach(e=>e.remove());
  const t=kopie.textContent+' '+[...kopie.querySelectorAll('[aria-label],[placeholder]')].map(e=>(e.getAttribute('aria-label')||'')+' '+(e.getAttribute('placeholder')||'')).join(' ');
  ok(!/[äöüÄÖÜß]|\b(und|oder|der|die|das|nicht|Spiel|Strasse|Straße|links|rechts)\b/.test(t),'Menue und Spielflaeche ohne deutsche Texte');}
 ok(['rennen','frei'].every(m=>d.querySelector('[data-modus="'+m+'"]')),'zwei Spielarten im Menue');
