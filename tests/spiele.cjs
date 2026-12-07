@@ -9,7 +9,10 @@ const {dateien,FAECHER,MIN_TEIL}=require('../tools/spiele.cjs');
 const alle=dateien();
 for(const [datei,inhalt] of Object.entries(alle))ok(fs.existsSync(path.join(root,datei))&&fs.readFileSync(path.join(root,datei),'utf8')===inhalt,datei+' ist aktuell (sonst: node tools/spiele.cjs)');
 const learning=fs.readFileSync(path.join(root,'assets/learning.js'),'utf8');
-ok(/vt6:progress'\|\|KEY==='vt9:progress'\)view\.insertAdjacentHTML\('beforeend',GAMES_KACHEL\)/.test(learning)&&/vt:bili:history:progress'\)view\.insertAdjacentHTML\('beforeend',GAMES_KACHEL\)/.test(learning)&&learning.includes('href="games/"'),'Games-Kachel in Year 6, Year 9 und History');
+{const re=/if\(\/\^vt\(5\|6\|7\|8\|9\|10\):progress\$\/\.test\(KEY\)\)view\.insertAdjacentHTML\('beforeend',GAMES_KACHEL\)/;
+ const m=learning.match(/\^vt\(([0-9|]+)\):progress/);
+ ok(re.test(learning)&&m&&m[1].split('|').sort().join()==['5','6','7','8','9','10'].sort().join()&&/KEY==='vt:bili:history:progress'\|\|KEY==='vt:bili:geography:progress'\)view\.insertAdjacentHTML\('beforeend',GAMES_KACHEL\)/.test(learning)&&learning.includes('href="games/"'),'Games-Kachel in Year 5 bis 10, History und Geography');
+ for(const f of FAECHER){const key=f.schluessel+':progress',idx=fs.readFileSync(path.join(root,f.dir,'index.html'),'utf8');ok(idx.includes('const KEY = "'+key+'"'),f.fach+': Fachseite mit Schluessel '+key);}}
 ok(!learning.includes('href="sled/"')&&!learning.includes('href="climb/"'),'die Spiele stehen nicht mehr einzeln auf der Fachseite');
 const fassung=JSON.parse(fs.readFileSync(path.join(root,'fassung.json'),'utf8')).fassung;
 const laden=(dir,spiel,vorher)=>{
@@ -32,13 +35,28 @@ for(const f of FAECHER){
  hw.localStorage.setItem(f.schluessel+':kick:v1',JSON.stringify({best:{x:510},tours:{x:2}}));
  for(const m of hub.matchAll(/<script(?: src="([^"?]+)[^"]*")?>([\s\S]*?)<\/script>/g))hw.eval(m[1]?fs.readFileSync(path.resolve(root,f.dir,'games',m[1]),'utf8'):m[2]);
  ok(/Bestwert 340 P · 3× im Ziel/.test(hw.document.querySelector('[data-stand="sled"]').textContent)&&/Noch nicht gespielt/.test(hw.document.querySelector('[data-stand="climb"]').textContent)&&/Bestwert 510 P · 2× Tour geschafft/.test(hw.document.querySelector('[data-stand="kick"]').textContent),f.fach+': Spieleseite zeigt den eigenen Stand');
- if(f.dir==='year6'){
-  const hw2=new JSDOM(hub,{runScripts:'outside-only',url:'https://example.org/year6/games/',virtualConsole:new VirtualConsole()}).window;
-  hw2.localStorage.setItem('vt6:bw:v1',JSON.stringify({best:{all:245},stempel:['pinguin','orca'],reise:{part:'all',kap:2,score:245,stats:{},missed:[]}}));
+ /* Black & White: Kachel mit Vorschaubild und Stand, eigener Spielstand je Fach */
+ {const hw2=new JSDOM(hub,{runScripts:'outside-only',url:'https://example.org/'+f.dir+'/games/',virtualConsole:new VirtualConsole()}).window;
+  const u0=Q.units[0];
+  hw2.localStorage.setItem(f.schluessel+':bw:v1',JSON.stringify({best:{all:245},stempel:['pinguin','orca'],reise:{part:'all',unit:u0.id,kap:2,score:245,stats:{},missed:[]}}));
   for(const m of hub.matchAll(/<script(?: src="([^"?]+)[^"]*")?>([\s\S]*?)<\/script>/g))hw2.eval(m[1]?fs.readFileSync(path.resolve(root,f.dir,'games',m[1]),'utf8'):m[2]);
-  ok(hub.includes('href="../bw/"')&&hw2.document.querySelector('[data-stand="bw"]').textContent==='2/4 Stempel · Bestwert 245 P · Weiter bei Kapitel 3','Year 6: Black & White auf der Spieleseite mit Stand');
-  ok(typeof hw2.BWBild==='function'&&typeof hw2.BWMorph.orcaForm==='function'&&typeof hw2.ZebraFigur.seite==='function','Year 6: Vorschaubild mit allen Figuren');
- }else ok(!hub.includes('../bw/'),f.fach+': kein Black & White');
+  ok(hub.includes('href="../bw/"')&&hw2.document.querySelector('[data-stand="bw"]').textContent==='2/4 Stempel · Bestwert 245 P · Weiter bei Kapitel 3',f.fach+': Black & White auf der Spieleseite mit eigenem Stand');
+  ok(typeof hw2.BWBild==='function'&&typeof hw2.BWMorph.orcaForm==='function'&&typeof hw2.ZebraFigur.seite==='function',f.fach+': Vorschaubild mit allen Figuren');}
+ /* Black & White selbst: Unit-Wahl, Woerter aus der gewaehlten Unit, Spielstand im Fach */
+ {const w=laden(f.dir,'bw'),d=w.document,B=w.BWGame;
+  ok(d.querySelector('header a').getAttribute('href')==='../games/'&&d.title==='Black & White · '+f.fach&&B.QUELLE.fach===f.fach,f.fach+' bw: Titel, Weg zur Spieleseite, Daten des Fachs');
+  const units=d.querySelectorAll('#units [data-unit]');ok(Q.units.length>1?units.length===Q.units.length:!units.length,f.fach+' bw: Unit-Auswahl');
+  const u=Q.units[Q.units.length-1];
+  if(Q.units.length>1){d.querySelector('[data-unit="'+u.id+'"]').click();ok(B.unit().id===u.id&&JSON.parse(w.localStorage.getItem(f.schluessel+':bw:v1')).unit===u.id,f.fach+' bw: Unit gewaehlt und gemerkt');}
+  const knoepfe=[...d.querySelectorAll('#levels [data-part]')].map(b=>b.dataset.part);
+  ok(knoepfe.length===u.parts.filter(p=>p.words.length>=MIN_TEIL).length+1&&knoepfe.at(-1)==='all',f.fach+' bw: Abschnitte (ohne ganz kleine) und ganze Unit');
+  d.querySelector('[data-kap="0"]').click();d.querySelector('#levels [data-part="all"]').click();
+  const P=w.BWPinguin,erlaubt=new Set(u.parts.flatMap(p=>p.words.map(v=>v.en)));
+  const wahl=[...d.querySelectorAll('#choices button')].map(b=>b.textContent.replace(/^[^a-zA-Z(]+/,''));
+  ok(B.G.mode==='play'&&P.O.mode==='play'&&erlaubt.has(P.O.q.en)&&wahl.length===3&&wahl.every(t=>erlaubt.has(t)),f.fach+' bw: Fragen und Antworten aus der gewaehlten Unit');
+  d.getElementById('quit').click();
+  ok(f.schluessel==='vt6'||w.localStorage.getItem('vt6:bw:v1')===null,f.fach+' bw: eigener Spielstand');
+  w.close();}
  for(const spiel of ['sled','climb','kick']){
   const w=laden(f.dir,spiel),d=w.document,S=spiel==='sled'?w.SledGame:spiel==='kick'?w.KickGame:w.ClimbGame;
   ok(d.querySelector('header a').getAttribute('href')==='../games/'&&d.title.includes(f.fach),f.fach+' '+spiel+': Titel und Weg zur Spieleseite');

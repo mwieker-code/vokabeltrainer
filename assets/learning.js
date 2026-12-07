@@ -638,7 +638,7 @@ ${vocabulary}`;
   renderHome = function() {
     if(upper){
       originalHome();
-      if(KEY==='vt:bili:history:progress')view.insertAdjacentHTML('beforeend',GAMES_KACHEL);
+      if(KEY==='vt:bili:history:progress'||KEY==='vt:bili:geography:progress')view.insertAdjacentHTML('beforeend',GAMES_KACHEL);
       const oldDue=document.getElementById('dueBtn');if(oldDue)oldDue.remove();
       /* Jede Oberkategorie mit mehreren Themen bekommt oben eine Kachel fuer
          alle ihre Vokabeln. Der Lernstand bleibt der der einzelnen Themen. */
@@ -668,7 +668,7 @@ ${vocabulary}`;
       view.querySelector('.topic.uall')?.remove();
       if(KEY==='vt6:progress')view.insertAdjacentHTML('beforeend','<a class="topic grammar-tile" href="grammar/"><span class="t-name">Grammar</span><br><span class="t-count">Hier kannst du Grammatik üben.</span></a>');
       /* Games: eine Kachel je Fach, die Spieleseite liegt in games/ (tools/spiele.cjs) */
-      if(KEY==='vt6:progress'||KEY==='vt9:progress')view.insertAdjacentHTML('beforeend',GAMES_KACHEL);
+      if(/^vt(5|6|7|8|9|10):progress$/.test(KEY))view.insertAdjacentHTML('beforeend',GAMES_KACHEL);
       /* "Find your way!" (schule/) ist vorerst versteckt - noch nicht fertig. */
       if(KEY==='vt9:progress')view.insertAdjacentHTML('beforeend','<a class="topic grammar-tile" href="discussion/"><span class="t-name">Writing a discussion</span><br><span class="t-count">Aufbau, Regeln und Redemittel für deine discussion.</span></a>');
       view.insertAdjacentHTML('beforeend','<div class="quicklinks"><button id="allBtn">Vokabeln nachschlagen</button><button id="helpBtn">So funktioniert’s</button></div>');

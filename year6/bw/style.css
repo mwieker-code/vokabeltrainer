@@ -14,6 +14,10 @@ h1[tabindex="-1"]:focus{outline:none}
 h2{font-size:19px;margin:22px 0 8px}
 .lead{color:var(--soft);margin:0 0 14px}
 .muted{color:var(--soft);font-size:15px}
+.units{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.units[hidden]{display:none}
+.units button{padding:9px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:var(--snow);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.units button[aria-pressed="true"]{background:var(--snow);color:var(--ink);border-color:var(--snow)}
 .fortsetzen{display:flex;gap:8px;align-items:stretch;margin:0 0 12px}
 .fortsetzen[hidden]{display:none}
 .fortsetzen .go{flex:1;display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:2px;padding:12px 16px;border-radius:16px;border:0;background:#FFB020;color:var(--ink);font-size:17px}

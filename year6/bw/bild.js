@@ -5,7 +5,7 @@
    Den Stand (Stempel, Reise fortsetzen) schreibt es in [data-stand="bw"]. */
 (function(){
 'use strict';
-const KEY='vt6:bw:v1';
+const KEY=((window.GAME_DATA&&window.GAME_DATA.schluessel)||'vt6')+':bw:v1';
 function welten(g,W,H){
  /* vier schraege Streifen von links nach rechts */
  const streifen=[['#DCEFFA','#F7FBFF'],['#1E6FA8','#5FB3E0'],['#9CCB7A','#E5F2D2'],['#E9B26A','#FBD9A0']];
