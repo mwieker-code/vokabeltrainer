@@ -1,4 +1,4 @@
-/* Games-Rubrik: erzeugt fuer Year 6, Year 9 und History
+/* Games-Rubrik: erzeugt fuer Year 5 bis 10 sowie History und Geography (bilingual)
      <fach>/games/data.js      alle Units und Abschnitte mit Vokabeln (window.GAME_DATA)
      <fach>/games/index.html   Spieleseite mit Sled Run, Summit Climb und Free Kick Tour
      <fach>/sled/index.html    Sled Run   (Code bleibt in year6/sled/)
@@ -15,12 +15,15 @@ const MIN_TEIL=6;   // kleinere Abschnitte gibt es nur ueber "Ganze Unit" bzw. "
 const FAECHER=[
  {dir:'year6',fach:'Year 6',schluessel:'vt6',start:'y6u2',altAll:'y6u2',
   extraKachel:'\n <a class="spiel" href="../shop/"><canvas data-bild="shop" width="640" height="320" aria-hidden="true"></canvas><div class="text"><h2>Shopping Trip</h2><p>Supermarkt in 3D: Einkaufsliste abarbeiten, auf Englisch an der Kasse bezahlen, Budget-Challenge und Team-Duell.</p><p class="stand" data-stand="shop"></p></div></a>'
-   +'\n <a class="spiel" href="../stadt/"><canvas data-bild="stadt" width="640" height="320" aria-hidden="true"></canvas><div class="text"><h2>Town Race</h2><p>Go-Kart-Rennen durch eine englische Stadt: Wegbeschreibungen hören und richtig abbiegen – allein oder zu zweit im Splitscreen.</p><p class="stand" data-stand="stadt"></p></div></a>'
-   +'\n <a class="spiel" href="../bw/"><canvas data-bild="bw" width="640" height="320" aria-hidden="true"></canvas><div class="text"><h2>Black &amp; White</h2><p>Eine Reise um die Welt mit Pinguin, Orca, Panda und Zebra: vier Kapitel mit den Vokabeln aus Unit 2 – und ein Stempel im Reisepass für jedes Tier.</p><p class="stand" data-stand="bw"></p></div></a>',
-  extraSkript:'<script src="../shop/bild.js?v={{V}}"></script><script src="../stadt/bild.js?v={{V}}"></script>'
-   +'<script src="../bw/pandafigur.js?v={{V}}"></script><script src="../bw/zebrafigur.js?v={{V}}"></script><script src="../bw/morph.js?v={{V}}"></script><script src="../bw/bild.js?v={{V}}"></script>'},
+   +'\n <a class="spiel" href="../stadt/"><canvas data-bild="stadt" width="640" height="320" aria-hidden="true"></canvas><div class="text"><h2>Town Race</h2><p>Go-Kart-Rennen durch eine englische Stadt: Wegbeschreibungen hören und richtig abbiegen – allein oder zu zweit im Splitscreen.</p><p class="stand" data-stand="stadt"></p></div></a>',
+  extraSkript:'<script src="../shop/bild.js?v={{V}}"></script><script src="../stadt/bild.js?v={{V}}"></script>'},
+ {dir:'year5',fach:'Year 5',schluessel:'vt5'},
+ {dir:'year7',fach:'Year 7',schluessel:'vt7'},
+ {dir:'year8',fach:'Year 8',schluessel:'vt8'},
  {dir:'year9',fach:'Year 9',schluessel:'vt9',ohne:['Skills – Writing a discussion']},
- {dir:'bili/history',fach:'History',schluessel:'vt:bili:history',eineUnit:'History',alleName:'Alle Themen'}
+ {dir:'year10',fach:'Year 10',schluessel:'vt10'},
+ {dir:'bili/history',fach:'History',schluessel:'vt:bili:history',eineUnit:'History',alleName:'Alle Themen'},
+ {dir:'bili/geography',fach:'Geography',schluessel:'vt:bili:geography',eineUnit:'Geography',alleName:'Alle Themen'}
 ];
 const rel=(von,nach)=>{const r=path.relative(path.join(ROOT,von),path.join(ROOT,nach)).split(path.sep).join('/');return r;};
 function lies(datei){
@@ -54,7 +57,8 @@ function seite(vorlage,f,unter){
   .replaceAll('{{FACH_GROSS}}',f.fach.toUpperCase())
   .replaceAll('{{FACH}}',f.fach)
   .replaceAll('{{V}}',v)
-  .replace('href="./style.css','href="style.css').replace(/src="\.\/(musik|game|spieler)\.js/g,'src="$1.js');
+  .replaceAll('{{BW}}',rel(f.dir+'/games','year6/bw')+'/')
+  .replace(/(href|src)="\.\/([a-z]+\.(?:css|js))/g,'$1="$2');
 }
 function dateien(){
  const out={};
@@ -63,6 +67,7 @@ function dateien(){
   out[f.dir+'/games/index.html']=seite('games.html',f,'games');
   out[f.dir+'/sled/index.html']=seite('sled.html',f,'sled');
   out[f.dir+'/climb/index.html']=seite('climb.html',f,'climb');
+  out[f.dir+'/bw/index.html']=seite('bw.html',f,'bw');
   out[f.dir+'/kick/index.html']=seite('kick.html',f,'kick');
  }
  return out;
