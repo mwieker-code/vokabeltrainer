@@ -257,6 +257,157 @@ REL_ERKL = [
      'merke': 'Nicht: <s>… a boy who music likes</s>.'},
 ]
 
+# ------------------------------------------------------------------ ADVERBS
+def stelle(satz_, adv, ganz, hinweis):
+    return ('Put the adverb in the right place: ' + satz_ + ' (' + adv + ')', [ganz], hinweis)
+H_VOLL = 'Häufigkeitsadverb direkt vor das Vollverb.'
+H_BE = 'Nach am/is/are (was/were) steht das Häufigkeitsadverb.'
+freq = [
+    stelle('Lucy goes to the cinema on Fridays.', 'often', 'Lucy often goes to the cinema on Fridays.', H_VOLL),
+    stelle('We have pizza on Saturdays.', 'usually', 'We usually have pizza on Saturdays.', H_VOLL),
+    stelle('My dad drinks coffee in the evening.', 'never', 'My dad never drinks coffee in the evening.', H_VOLL),
+    stelle('I walk to school.', 'sometimes', 'I sometimes walk to school.', H_VOLL),
+    stelle('Ben does his homework after lunch.', 'always', 'Ben always does his homework after lunch.', H_VOLL + ' (does ist hier das Vollverb „machen“.)'),
+    stelle('They play cards at the weekend.', 'often', 'They often play cards at the weekend.', H_VOLL),
+    stelle('Grandma sends us a postcard from her holidays.', 'always', 'Grandma always sends us a postcard from her holidays.', H_VOLL),
+    stelle('Mia reads comics in bed.', 'sometimes', 'Mia sometimes reads comics in bed.', H_VOLL),
+    stelle('Our teacher gives us homework on Mondays.', 'never', 'Our teacher never gives us homework on Mondays.', H_VOLL),
+    stelle('I eat cereal for breakfast.', 'usually', 'I usually eat cereal for breakfast.', H_VOLL),
+    stelle('Tom is late for school.', 'never', 'Tom is never late for school.', H_BE),
+    stelle('The bus is full in the morning.', 'always', 'The bus is always full in the morning.', H_BE),
+    stelle('We are tired after PE.', 'often', 'We are often tired after PE.', H_BE),
+    stelle('I am hungry at break time.', 'usually', 'I am usually hungry at break time.', H_BE),
+    stelle('My sister is grumpy in the morning.', 'sometimes', 'My sister is sometimes grumpy in the morning.', H_BE),
+    stelle('They are at home on Sundays.', 'always', 'They are always at home on Sundays.', H_BE),
+]
+def ordnen2(teile, ganz, hinweis):
+    return ('Put the words in the right order: ' + ' / '.join(teile), [ganz], hinweis)
+H_OBJ = 'Nicht zwischen Verb und Objekt! Wortstellung: Subjekt – Häufigkeitsadverb – Verb – Objekt.'
+freq_order = [
+    ordnen2(['cards', 'often', 'We', 'play'], 'We often play cards.', H_OBJ),
+    ordnen2(['chess', 'never', 'play', 'We'], 'We never play chess.', H_OBJ),
+    ordnen2(['the bus', 'They', 'take', 'usually'], 'They usually take the bus.', H_OBJ),
+    ordnen2(['always', 'Sam', 'football', 'plays', 'on Saturdays'], 'Sam always plays football on Saturdays.', H_OBJ),
+    ordnen2(['her bike', 'rides', 'sometimes', 'Emma', 'to school'], 'Emma sometimes rides her bike to school.', H_OBJ),
+    ordnen2(['meat', 'My brother', 'eats', 'never'], 'My brother never eats meat.', H_OBJ),
+    ordnen2(['always', "don't", 'They', 'spend', 'money in town'], "They don't always spend money in town.", "Bei der Verneinung: don't/doesn't + Häufigkeitsadverb + Vollverb."),
+    ordnen2(['usually', "doesn't", 'Lily', 'watch TV', 'in the morning'], "Lily doesn't usually watch TV in the morning.", "doesn't + Häufigkeitsadverb + Vollverb."),
+    ordnen2(['often', 'Do', 'you', 'go swimming', '?'], 'Do you often go swimming?', 'In der Frage: Do/Does + Subjekt + Häufigkeitsadverb + Vollverb.'),
+    ordnen2(['always', 'the shop', 'Is', 'open on Sundays', '?'], 'Is the shop always open on Sundays?', 'Frage mit be: Is + Subjekt + Häufigkeitsadverb.'),
+    ordnen2(['my room', 'tidy', 'never', 'I', 'on Fridays'], 'I never tidy my room on Fridays.', H_OBJ),
+    ordnen2(['often', 'Our dog', 'barks at', 'the postman'], 'Our dog often barks at the postman.', H_OBJ),
+    ordnen2(['is', 'Jack', 'usually', 'very quiet'], 'Jack is usually very quiet.', H_BE),
+    ordnen2(['are', 'sometimes', 'The lessons', 'boring'], 'The lessons are sometimes boring.', H_BE),
+    ordnen2(['always', 'my grandparents', 'I', 'visit', 'at Christmas'], 'I always visit my grandparents at Christmas.', H_OBJ),
+    ordnen2(['never', 'Mum', 'forgets', 'my birthday'], 'Mum never forgets my birthday.', H_OBJ),
+]
+F = 'Form the adverb: '
+ly = [
+    (F + 'quick', 'quickly', 'Regel: Adjektiv + -ly.'),
+    (F + 'slow', 'slowly', 'Regel: Adjektiv + -ly.'),
+    (F + 'careful', 'carefully', 'Adjektiv + -ly: careful → carefully (zwei l).'),
+    (F + 'loud', 'loudly', 'Regel: Adjektiv + -ly.'),
+    (F + 'nice', 'nicely', 'Regel: Adjektiv + -ly (das e bleibt).'),
+    (F + 'excited', 'excitedly', 'Regel: Adjektiv + -ly.'),
+    (F + 'polite', 'politely', 'Regel: Adjektiv + -ly (das e bleibt).'),
+    (F + 'quiet', 'quietly', 'Regel: Adjektiv + -ly.'),
+    (F + 'happy', 'happily', '-y + -ly wird zu -ily.'),
+    (F + 'easy', 'easily', '-y + -ly wird zu -ily.'),
+    (F + 'angry', 'angrily', '-y + -ly wird zu -ily.'),
+    (F + 'lucky', 'luckily', '-y + -ly wird zu -ily.'),
+    (F + 'responsible', 'responsibly', '-le wird zu -ly.'),
+    (F + 'terrible', 'terribly', '-le wird zu -ly.'),
+    (F + 'gentle', 'gently', '-le wird zu -ly.'),
+    (F + 'comfortable', 'comfortably', '-le wird zu -ly.'),
+]
+C2 = 'Adjective or adverb? Complete with the right form: '
+def aoa(satz_, wort, hinweis):
+    return (C2 + satz_, [wort, satz_.split(' (')[0].replace('___', wort)], hinweis)
+H_ADJ = 'Hier wird ein Nomen beschrieben oder es steht nach be: Adjektiv.'
+H_ADV = 'Hier wird beschrieben, wie jemand etwas tut: Adverb.'
+adjadv = [
+    aoa('Sam is a ___ driver. (careful)', 'careful', H_ADJ),
+    aoa('Sam drives ___. (careful)', 'carefully', H_ADV),
+    aoa('The music is very ___. (loud)', 'loud', H_ADJ),
+    aoa('Please don\'t talk so ___. (loud)', 'loudly', H_ADV),
+    aoa('Mia smiled ___. (happy)', 'happily', H_ADV + ' happy → happily.'),
+    aoa('Mia is a ___ girl. (happy)', 'happy', H_ADJ),
+    aoa('The test was ___. (easy)', 'easy', H_ADJ),
+    aoa('I found the answer ___. (easy)', 'easily', H_ADV + ' easy → easily.'),
+    aoa('Our cat sleeps ___ on the sofa. (quiet)', 'quietly', H_ADV),
+    aoa('It\'s a ___ street. (quiet)', 'quiet', H_ADJ),
+    aoa('Jake answered ___. (polite)', 'politely', H_ADV),
+    aoa('That was a ___ idea. (nice)', 'nice', H_ADJ),
+    aoa('She sings ___. (beautiful)', 'beautifully', H_ADV),
+    aoa('The old man walked ___. (slow)', 'slowly', H_ADV),
+    aoa('We should use water ___. (responsible)', 'responsibly', H_ADV + ' responsible → responsibly.'),
+    aoa('I\'m always very ___ on my bike. (careful)', 'careful', H_ADJ + ' (I\'m … careful – nach be)'),
+]
+irr = [
+    aoa('Lily is a good swimmer. She swims ___. (good)', 'well', 'Das Adverb zu good heißt well.'),
+    aoa('Rabbits are fast animals. They can run very ___. (fast)', 'fast', 'Bei fast sind Adjektiv und Adverb gleich.'),
+    aoa('It was hard work. We had to work very ___. (hard)', 'hard', 'Bei hard sind Adjektiv und Adverb gleich.'),
+    aoa('You did that ___! Well done! (good)', 'well', 'good → well.'),
+    aoa('He is a ___ cook. His pancakes are great. (good)', 'good', H_ADJ),
+    aoa('Don\'t drive so ___! (fast)', 'fast', 'fast bleibt fast.'),
+    aoa('The maths test was really ___. (hard)', 'hard', H_ADJ),
+    aoa('Kim speaks English very ___. (good)', 'well', 'good → well.'),
+    aoa('Our team played ___ yesterday. We won! (good)', 'well', 'good → well.'),
+    aoa('It\'s a ___ train. It goes to London in an hour. (fast)', 'fast', H_ADJ),
+    aoa('My dad works ___ in the garden every weekend. (hard)', 'hard', 'hard bleibt hard. (hardly heißt „kaum“!)'),
+    aoa('Lucas can play the piano ___. (good)', 'well', 'good → well.'),
+    aoa('The internet is ___ here. (fast)', 'fast', H_ADJ),
+    aoa('You need to listen ___ in class. (careful)', 'carefully', H_ADV),
+    aoa('That was a ___ film. (good)', 'good', H_ADJ),
+    aoa('It rained ___ all day. (hard)', 'hard', 'hard bleibt hard.'),
+]
+P2 = 'Add the adverb in the right place: '
+def manner(satz_, adj, ganz, hinweis='Das Adverb steht nach dem Objekt – nie zwischen Verb und Objekt.'):
+    return (P2 + satz_ + ' (' + adj + ')', [ganz], hinweis)
+mpos = [
+    manner('Sam shook his head.', 'slow', 'Sam shook his head slowly.'),
+    manner('She opened the door.', 'quiet', 'She opened the door quietly.'),
+    manner('Leo closed the window.', 'careful', 'Leo closed the window carefully.'),
+    manner('The children ate their lunch.', 'quick', 'The children ate their lunch quickly.'),
+    manner('Mr Patel explained the task.', 'clear', 'Mr Patel explained the task clearly.'),
+    manner('Anna read the letter.', 'excited', 'Anna read the letter excitedly.'),
+    manner('He answered the question.', 'polite', 'He answered the question politely.'),
+    manner('The dog wagged its tail.', 'happy', 'The dog wagged its tail happily.'),
+    manner('Please hold the baby.', 'gentle', 'Please hold the baby gently.'),
+    manner('We use water.', 'responsible', 'We use water responsibly.'),
+    manner('Mia plays the guitar.', 'good', 'Mia plays the guitar well.', 'good → well, nach dem Objekt.'),
+    manner('Ben speaks French.', 'good', 'Ben speaks French well.', 'good → well, nach dem Objekt.'),
+    manner('The boys did their homework.', 'quick', 'The boys did their homework quickly.'),
+    manner('She sang the song.', 'beautiful', 'She sang the song beautifully.'),
+    manner('Tom carried the box.', 'careful', 'Tom carried the box carefully.'),
+    manner('The teacher said the words.', 'slow', 'The teacher said the words slowly.'),
+]
+ADV = [
+    gruppe('freq-place', 'always, often … – wohin?', 'Häufigkeitsadverbien (always, usually, often, sometimes, never) stehen in der Regel direkt vor dem Vollverb – aber nach am/is/are.', 'They usually take the bus. · Tom is never late.', freq),
+    gruppe('freq-order', 'Häufigkeit: Wortstellung', 'Anders als im Deutschen stehen Häufigkeitsadverbien nie zwischen Verb und Objekt: We often play cards (nicht: We play often cards). Bei don\'t/doesn\'t und in Fragen stehen sie vor dem Vollverb.', "We often play cards. · They don't always spend money in town.", freq_order),
+    gruppe('ly', 'Adverb bilden: -ly', 'Die meisten Adverbien der Art und Weise bildest du, indem du -ly an das Adjektiv hängst. Besonderheiten: -y + -ly wird zu -ily (happy → happily), -le wird zu -ly (responsible → responsibly).', 'excited → excitedly · nice → nicely · happy → happily · responsible → responsibly', ly),
+    gruppe('adj-adv', 'Adjektiv oder Adverb?', 'Adjektive beschreiben ein Nomen oder stehen nach be – sie sagen, wie etwas oder jemand ist. Adverbien der Art und Weise beschreiben ein Verb – sie sagen, wie jemand etwas tut.', "I'm always careful. · I ride my bike carefully.", adjadv),
+    gruppe('irregular', 'good – well, fast, hard', 'Das Adverb zu good heißt well. Bei fast und hard sind Adjektiv und Adverb gleich.', 'He is a good fighter. He fights well. · They can run fast. · We had to work hard.', irr),
+    gruppe('manner-place', 'Art und Weise: Stellung', 'Adverbien der Art und Weise stehen meist am Satzende, nach dem Objekt – nie zwischen Verb und Objekt (anders als im Deutschen: Sam schüttelte langsam den Kopf).', 'Sam shook his head slowly.', mpos),
+]
+ADV_ERKL = [
+    {'titel': 'Adverbs of frequency – Häufigkeitsadverbien', 'text': 'Die Wörter <i>always, usually, often, sometimes, never</i> sagen, <b>wie oft</b> etwas geschieht. Man nennt sie Häufigkeitsadverbien. Sie kommen oft in <i>simple present</i>-Sätzen vor.',
+     'tabelle': [['always', 'immer', '100 %'], ['usually', 'normalerweise, meistens', ''], ['often', 'oft', ''], ['sometimes', 'manchmal', ''], ['never', 'nie', '0 %']],
+     'spalten': ['Adverb', 'Deutsch', '']},
+    {'titel': 'Wo steht das Häufigkeitsadverb?', 'text': 'In der Regel <b>direkt vor dem Vollverb</b>, aber <b>nach am/is/are</b>.',
+     'tabelle': [['vor dem Vollverb', 'They <b>usually</b> take the bus.'], ['nach am/is/are', 'Lucy and Maya <b>are often</b> in town.'], ["nach don't/doesn't", "They <b>don't always</b> spend money."], ['in Fragen', 'Do you <b>often</b> go swimming?']],
+     'spalten': ['Stellung', 'Beispiel'], 'merke': 'Anders als im Deutschen stehen Häufigkeitsadverbien <b>nie zwischen Verb und Objekt</b>: <i>We <b>often play</b> cards.</i> – Wir spielen oft Karten. Nicht: <s>We play often cards</s>.'},
+    {'titel': 'Adverbs of manner – Adverbien der Art und Weise', 'text': '<b>Adjektive</b> beziehen sich auf ein <b>Nomen</b> (oder stehen nach <i>be</i>): Sie sagen, wie etwas oder jemand <b>ist</b>. <b>Adverbien der Art und Weise</b> beziehen sich auf ein <b>Verb</b>: Sie sagen, wie jemand etwas <b>tut</b> oder wie etwas <b>geschieht</b>.',
+     'tabelle': [['Adjektiv', "That's a <b>nice</b> idea. · I'm always <b>careful</b>."], ['Adverb', 'You did that <b>nicely</b>. · I ride my bike <b>carefully</b>.']],
+     'spalten': ['', 'Beispiel'], 'merke': 'Im Deutschen haben Adjektiv und Adverb meist dieselbe Form (vorsichtig – vorsichtig), im Englischen in der Regel nicht (careful – carefully).'},
+    {'titel': 'Bildung und Ausnahmen', 'text': 'Die meisten Adverbien der Art und Weise bildest du mit <b>Adjektiv + -ly</b>. Beachte die Besonderheiten:',
+     'tabelle': [['Regel: + -ly', 'excited → excited<b>ly</b>, nice → nice<b>ly</b>, careful → careful<b>ly</b>'], ['-y → -ily', 'happy → happ<b>ily</b>, easy → eas<b>ily</b>'], ['-le → -ly', 'responsible → responsib<b>ly</b>, gentle → gent<b>ly</b>'], ['unregelmäßig', 'good → <b>well</b>'], ['gleiche Form', 'fast → <b>fast</b>, hard → <b>hard</b>']],
+     'spalten': ['Fall', 'Beispiele'], 'merke': '<i>hardly</i> ist <b>nicht</b> das Adverb zu <i>hard</i> – es heißt „kaum“.'},
+    {'titel': 'Wo steht das Adverb der Art und Weise?', 'text': 'Meist <b>am Satzende, nach dem Objekt</b>. Im Deutschen kann es zwischen Verb und Objekt stehen, im Englischen nicht.',
+     'tabelle': [['Sam shook his head <b>slowly</b>.', 'Sam schüttelte <b>langsam</b> den Kopf.']], 'spalten': ['Englisch', 'Deutsch'],
+     'merke': 'Nicht: <s>Sam shook slowly his head</s>.'},
+]
+
 def schreiben(ordner, gruppen, erkl):
     for g in gruppen:
         assert len(g['items']) == 16, (g['id'], len(g['items']))
@@ -270,3 +421,4 @@ def schreiben(ordner, gruppen, erkl):
 
 schreiben('possessives', POSS, POSS_ERKL)
 schreiben('relative-clauses', REL, REL_ERKL)
+schreiben('adverbs', ADV, ADV_ERKL)

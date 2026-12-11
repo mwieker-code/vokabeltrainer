@@ -20,7 +20,6 @@
 :where(html:not([data-thema="hell"])) .muted{color:#BED3DE}
 :where(html:not([data-thema="hell"])) [data-group]{--tile:#141F29;color:#C7DFEA}
 :where(html:not([data-thema="hell"])) [data-group="time"]{--tile:#261A00}
-:where(html:not([data-thema="hell"])) [data-group="irregular"]{--tile:#201C2C}
 :where(html:not([data-thema="hell"])) [data-group="questions"]{--tile:#0F231C}
 :where(html:not([data-thema="hell"])) [data-group="short"]{--tile:#0F2125}
 :where(html:not([data-thema="hell"])) [data-group="wh"]{--tile:#2A181F}
@@ -58,3 +57,10 @@
 :where(html:not([data-thema="hell"])) .tabelle tbody th{color:#A8DDE7}
 :where(html:not([data-thema="hell"])) .tabelle b{color:#FFBBB3}
 :where(html:not([data-thema="hell"])) .merke{background:#241A01;border-left:4px solid #6F5433}
+:where(html:not([data-thema="hell"])) [data-group="freq-place"]{--tile:#141F29}
+:where(html:not([data-thema="hell"])) [data-group="freq-order"]{--tile:#0F2125}
+:where(html:not([data-thema="hell"])) [data-group="ly"]{--tile:#0F231C}
+:where(html:not([data-thema="hell"])) [data-group="adj-adv"]{--tile:#261A00}
+:where(html:not([data-thema="hell"])) [data-group="irregular"]{--tile:#201C2C}
+:where(html:not([data-thema="hell"])) [data-group="manner-place"]{--tile:#2A181F}
+:where(html:not([data-thema="hell"])) a.topic[href="adverbs/"]{background:#251A0B;border-color:#533B18}
