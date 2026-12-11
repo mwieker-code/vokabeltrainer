@@ -40,7 +40,8 @@
      ========================================================================= */
   /* Aussprache automatisch - ein Schalter im Menue, gemerkt im Browser. */
   const AUSSPRACHE='eb:aussprache';
-  function aussprecheAuto(){try{return localStorage.getItem(AUSSPRACHE)==='an';}catch(e){return false;}}
+  /* Aussprache automatisch: standardmaessig an; aus nur, wenn jemand sie ausgeschaltet hat */
+  function aussprecheAuto(){try{return localStorage.getItem(AUSSPRACHE)!=='aus';}catch(e){return true;}}
   const LERNTAGE='eb:lerntage';
   const tagVon=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
   function lerntage(){try{const x=JSON.parse(localStorage.getItem(LERNTAGE));return x&&typeof x==='object'?x:{};}catch(e){return {};}}
