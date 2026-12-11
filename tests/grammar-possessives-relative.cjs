@@ -4,12 +4,12 @@
 const fs=require('fs'),{JSDOM}=require('jsdom'),assert=require('node:assert/strict');
 let count=0;const ok=(x,m)=>{assert.ok(x,m);count++};
 const hub=fs.readFileSync(__dirname+'/../year6/grammar/index.html','utf8');
-for(const [ordner,titel,key,anz] of [['possessives','Possessives','vt6:grammar:possessives:v1',5],['relative-clauses','Relative clauses','vt6:grammar:relative-clauses:v1',5]]){
+for(const [ordner,titel,key,anz] of [['possessives','Possessives','vt6:grammar:possessives:v1',5],['relative-clauses','Relative clauses','vt6:grammar:relative-clauses:v1',5],['adverbs','Adverbs','vt6:grammar:adverbs:v1',6]]){
  const dir=__dirname+'/../year6/grammar/'+ordner+'/',html=fs.readFileSync(dir+'index.html','utf8');
  const dom=new JSDOM(html,{runScripts:'outside-only',url:'http://localhost/year6/grammar/'+ordner+'/'}),w=dom.window,d=w.document;
  w.eval(fs.readFileSync(dir+'data.js','utf8'));for(const m of html.matchAll(/<script>([\s\S]*?)<\/script>/g))w.eval(m[1]);w.eval(fs.readFileSync(dir+'../uebung.js','utf8'));
  const all=w.GRAMMAR_DATA.flatMap(g=>g.items);
- ok(w.GRAMMAR_DATA.length===anz,titel+': fuenf Kategorien');ok(new Set(all.map(q=>q.id)).size===all.length,titel+': eindeutige IDs');
+ ok(w.GRAMMAR_DATA.length===anz,titel+': '+anz+' Kategorien');ok(new Set(all.map(q=>q.id)).size===all.length,titel+': eindeutige IDs');
  ok(hub.includes('href="'+ordner+'/"'),titel+': Kachel auf der Grammatikseite');
  ok(d.title.startsWith(titel)&&d.querySelector('h1').textContent===titel,titel+': Titel');
  for(const q of all)ok(q.answers.length&&q.answers.every(a=>a.trim())&&q.hint&&q.prompt.includes(': '),titel+': Aufgabe vollstaendig '+q.id);
@@ -35,6 +35,12 @@ for(const [ordner,titel,key,anz] of [['possessives','Possessives','vt6:grammar:p
  ok(JSON.parse(w.localStorage.getItem(key))&&w.localStorage.getItem('vt6:grammar:comparison:v1')===null,titel+': eigener Speicher');
  dom.window.close();
 }
+/* Adverbs: Ausnahmen und Stellung */
+{const w={};new Function('window',fs.readFileSync(__dirname+'/../year6/grammar/adverbs/data.js','utf8'))(w);
+ const qs=w.GRAMMAR_DATA.flatMap(g=>g.items),a=e=>qs.find(q=>q.prompt.endsWith(e)).answers[0];
+ ok(a(': happy')==='happily'&&a(': responsible')==='responsibly'&&a(': careful')==='carefully','Adverbs: -ily, -ly bei -le, careful → carefully');
+ ok(a('She swims ___. (good)')==='well'&&a('They can run very ___. (fast)')==='fast','Adverbs: well und fast');
+ ok(a('Sam shook his head. (slow)')==='Sam shook his head slowly.'&&a('Tom is late for school. (never)')==='Tom is never late for school.','Adverbs: Stellung im Satz');}
 /* Apostrophe zaehlen */
 {const w={};new Function('window',fs.readFileSync(__dirname+'/../year6/grammar/possessives/data.js','utf8'))(w);
  const qs=w.GRAMMAR_DATA.flatMap(g=>g.items),norm=s=>s.toLowerCase().replace(/[’‘]/g,"'").replace(/[.,?!;:"“”„–—\/]/g,' ').replace(/\s+/g,' ').trim();
