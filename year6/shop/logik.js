@@ -16,7 +16,7 @@ const ZAHL=['zero','one','two','three','four','five','six'];
 const GONDEL=[9.5,14.5,19.5,24.5], GT=0.6, GZ1=4, GZ2=15, GH=1.95;
 const SEITEN=[
  {ort:'obst',       achse:'z', a:3,  b:15, x1:0,      x2:1.3,    nx:1,  nz:0, h:1.25, art:'kisten'},
- {ort:'gemuese',    achse:'z', a:5,  b:13, x1:4,      x2:6.2,    nx:1,  nz:0, h:0.95, art:'insel'},
+ {ort:'gemuese',    achse:'z', a:5,  b:13, x1:4,      x2:6.2,    nx:1,  nz:0, h:1.12, art:'insel'},
  {ort:'baeckerei',  achse:'z', a:GZ1,b:GZ2,x1:GONDEL[0]-GT,x2:GONDEL[0],nx:-1,nz:0,h:GH,art:'holz',gang:1},
  {ort:'getraenke',  achse:'z', a:GZ1,b:GZ2,x1:GONDEL[0],x2:GONDEL[0]+GT,nx:1,nz:0,h:GH,art:'regal',gang:2},
  {ort:'fruehstueck',achse:'z', a:GZ1,b:GZ2,x1:GONDEL[1]-GT,x2:GONDEL[1],nx:-1,nz:0,h:GH,art:'regal',gang:2},
