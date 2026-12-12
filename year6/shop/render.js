@@ -14,18 +14,170 @@ import * as THREE from '../schule/vendor/three.module.min.js';
 const names=['denim-jacket','flannel','shorts','cardigan','tracksuit','summer-dress','oversized','polo'];
 const models={};
 const bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+// Facial landmarks in a common 220 mm coordinate system (crown to chin).
+// Project onto the front only so the ears, neck and hair retain their own UVs.
+const features={
+ // iris, eyebrows, eye spacing, eye tilt, brow thickness, smile, jaw, lip
+ 'denim-jacket':['#946039','#392325',30,2,4,4,.86,'#ab494a'],
+ flannel:['#749677','#753c24',31,0,6,3,1.26,'#ae6053'],
+ shorts:['#6694b5','#78502b',30,-1,4,5,1.17,'#bb6a58'],
+ cardigan:['#718177','#56483e',30,-1,5,4,1.28,'#a15e54'],
+ tracksuit:['#75461e','#382322',31,3,4,3,.94,'#ae4947'],
+ 'summer-dress':['#693a21','#271718',29,1,5,5,1.08,'#913941'],
+ oversized:['#628995','#784935',30,1,4,6,1,'#c25456'],
+ polo:['#76462d','#201513',31,0,6,4,1.22,'#7a3d39']
+};
+function sculpt(name,geo,start,count){
+ const {position:p,uv,normal}=geo.attributes,ids=geo.index.array.subarray(start,start+count);
+ const vertices=new Set(ids);
+ let low=Infinity,high=-Infinity;
+ for(const i of vertices){low=Math.min(low,p.getY(i));high=Math.max(high,p.getY(i));}
+ const unit=(high-low)/220,jaw=features[name][6],gauss=t=>Math.exp(-t*t);
+ for(const i of vertices){
+  const y=(high-p.getY(i))/unit,z=p.getZ(i)/unit;
+  let x=p.getX(i)/unit;
+  const front=THREE.MathUtils.smoothstep(z,14,76);
+  // Broader mandible, rounded chin, forward facial plane, softened orbital ridge.
+  x*=1+(.167*jaw)*gauss((y-191)/27);
+  const a=Math.abs(x);
+  const depth=18*gauss((y-202)/32)+5*gauss((y-163)/20)
+   +5*gauss((a-39)/18)*gauss((y-132)/16)
+   -3*gauss((a-30)/18)*gauss((y-109)/11)
+   +4*gauss(x/10)*gauss((y-132)/11);
+  p.setXYZ(i,x*unit,p.getY(i)+unit*6*gauss((y-220)/15),unit*(z+front*depth));
+  uv.setXY(i,z<16?(x<0?0:1):.5+x/220,y/220);
+ }
+ // Recompute only the sculpted normals, leaving the garment seams intact.
+ const a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3();
+ for(const i of vertices)normal.setXYZ(i,0,0,0);
+ for(let i=0;i<ids.length;i+=3){
+  a.fromBufferAttribute(p,ids[i]);b.fromBufferAttribute(p,ids[i+1]);c.fromBufferAttribute(p,ids[i+2]);
+  b.sub(a).cross(c.sub(a));
+  for(let k=i;k<i+3;k++){const v=ids[k];normal.setXYZ(v,normal.getX(v)+b.x,normal.getY(v)+b.y,normal.getZ(v)+b.z);}
+ }
+ for(const i of vertices){a.fromBufferAttribute(normal,i).normalize();normal.setXYZ(i,a.x,a.y,a.z);}
+}
+function expression(name,skin,staff){
+ const [iris,hair,spacing,tilt,brow,smile,,lip]=features[name];
+ const masculine=['shorts','polo','flannel','cardigan'].includes(name);
+ const mature=name==='cardigan',beard=name==='flannel'||name==='polo';
+ const canvas=document.createElement('canvas');canvas.width=canvas.height=staff?512:320;
+ const g=canvas.getContext('2d'),scale=canvas.width/220;
+ const texture=new THREE.CanvasTexture(canvas);texture.flipY=false;texture.colorSpace=THREE.SRGBColorSpace;
+ texture.anisotropy=4;
+ const material=new THREE.MeshPhongMaterial({map:texture,shininess:12,specular:0x100b09,emissive:skin,emissiveIntensity:.065});
+ const oval=(x,y,w,h,color,angle=0)=>{
+  g.fillStyle=color;g.beginPath();g.ellipse(x,y,w,h,angle,0,Math.PI*2);g.fill();
+ };
+ const shade=(x,y,w,h,color)=>{
+  g.save();g.translate(x,y);g.scale(w,h);
+  const grad=g.createRadialGradient(0,0,0,0,0,1);
+  grad.addColorStop(0,color);grad.addColorStop(1,color.slice(0,7)+'00');oval(0,0,1,1,grad);g.restore();
+ };
+ const line=(d,color,size)=>{g.strokeStyle=color;g.lineWidth=size;g.stroke(new Path2D(d));};
+ const fill=(d,color)=>{g.fillStyle=color;g.fill(new Path2D(d));};
+ g.setTransform(scale,0,0,scale,110*scale,0);g.lineCap='round';
+ g.fillStyle=skin.getStyle();g.fillRect(-110,0,220,220);
+ shade(0,110,80,96,'#ffe5bc36');shade(0,62,54,24,'#fff2ca2c');
+ shade(0,178,24,7,'#6f302847');shade(0,193,23,10,'#fff4cf33');
+ let seed=names.indexOf(name)+4;
+ const rnd=()=>((seed=seed*16807%2147483647)/2147483647);
+ for(const side of [-1,1]){
+  g.save();g.scale(side,1);
+  shade(42,138,28,21,masculine?'#be533122':'#db45443e');shade(39,128,22,9,'#ffd7af56');
+  shade(spacing,104,27,19,'#55212e61');shade(15,124,11,20,'#903d323b');
+  shade(10,142,8,7,'#8a392c62');shade(14,138,5,5,'#ffecce54');
+  oval(8,142,3.8,1.55,'#55231fb0',-.27);
+  line('M 12 144 Q 18 143 14 137','#68292350',.9);
+  if(mature){
+   line('M 17 147 Q 28 154 30 170','#75362161',1.25);
+   line('M 46 112 Q 52 114 57 112 M 47 115 L 56 119 M 16 117 Q 29 128 43 118','#70372256',1);
+   line('M 2 69 Q 22 66 36 70 M 1 77 Q 23 73 32 77','#66302233',.9);
+  }
+  g.restore();
+ }
+ shade(0,143,12,5,'#6c2a257d');shade(-1,121,6,22,'#fff3d962');shade(-1,135,9,5,'#fff4d687');
+ if(beard){
+  shade(0,189,49,39,hair+'93');
+  for(const s of [-1,1]){
+   shade(s*33,170,22,32,hair+'63');
+   shade(s*12,155,17,5,hair+'64');
+  }
+  for(let i=0;i<1750;i++){
+   const x=rnd()*114-57,y=141+rnd()*65;
+   if(y<170-.57*Math.abs(x)||Math.abs(x)<28&&y<178){
+    if(y<152||y>157||Math.abs(x)>19)continue;
+   }
+   oval(x,y,.38,.76,hair+'61',x/80);
+  }
+ }
+ if(['oversized','flannel','denim-jacket'].includes(name))for(let i=0;i<85;i++){
+  const x=rnd()*110-55;oval(x,129+rnd()*10+Math.sin(x)*4,.3+rnd()*.85,.6,'#80301d45');
+ }
+ const base=document.createElement('canvas');base.width=base.height=canvas.width;base.getContext('2d').drawImage(canvas,0,0);
+ let last='';
+ function animate(open,gaze,lift,talk){
+  const key=[open,gaze,lift,talk].join(',');
+  if(last===key)return;last=key;
+  g.save();g.resetTransform();g.drawImage(base,0,0);g.restore();
+  for(const s of [-1,1]){
+   g.save();g.translate(spacing*s,109);g.scale(s,1);g.rotate(-tilt*.039);
+   g.scale(name==='summer-dress'?1.07:mature?.91:1,masculine?.79:name==='tracksuit'?.86:1);
+   const rise=lift+(s===1?1:0);
+   g.save();g.translate(0,-rise-(masculine?3:0));
+   fill('M-19 -16 Q-19 '+(-16-brow)+' -13 '+(-17-brow)+' Q9 '+(-24-brow)+' 23 -15 Q10 -20 -6 -17 Q-16 -14 -19 -16',hair);
+   for(let i=0;i<12;i++)line('M'+(-17+i*1.6)+' -16 l3 -4',hair+'94',.65);
+   g.restore();
+   const top=5-16*open,bottom=5+3*open;
+   const lid='M-17 1 C-10 '+top+' 5 '+(top-1)+' 17 0';
+   const eye=new Path2D(lid+' Q1 '+(bottom*1.55)+' -17 1Z');
+   if(open>.12){
+    g.save();g.clip(eye);g.fillStyle='#ffefe0';g.fillRect(-19,-18,38,38);
+    const x=-.6+s*gaze;
+    oval(x,-.5,8,8,'#251a1b');oval(x,-.5,6.9,6.9,iris);
+    shade(x,4,6,4,'#ffe5a355');oval(x,-.5,4.35,4.55,'#18131b');
+    shade(0,-8,22,9,'#351627ad');
+    oval(x-s*2.7,-3.15,1.8,1.8,'#fffaf5');oval(x+s*3,2,.75,.75,'#ffffffaa');
+    g.restore();
+    line('M-16 1 Q1 '+(bottom*1.55)+' 17 0','#703a35ac',1.2);
+   }
+   line('M-15 -4 Q1 '+(top-10)+' 16 -4','#68271f63',1.25);
+   line(lid,'#321a19',beard||mature?2.05:2.7);
+   if(!beard&&!mature)fill('M9 -5 Q16 0 21 -4 L16 1Z','#381d19');
+   g.restore();
+  }
+  const up=smile+lift,drop=talk*9;
+  g.save();g.translate(0,masculine?165:163);
+  g.scale(name==='oversized'?.88:name==='polo'?1.09:1,masculine?(beard?.61:.75):name==='tracksuit'?.81:1);
+  const ends='M-25 '+(-up)+' ',curve=ends+'Q0 '+(up+3)+' 25 '+(-up);
+  fill(ends+'C-13 -4 -9 -8 0 -5 C9 -8 13 -4 25 '+(-up)+' Q0 '+(up+23+drop)+' -25 '+(-up),lip);
+  fill(curve+' Q0 '+(up+7+drop*2)+' -25 '+(-up),'#512125');
+  if(talk||staff){
+   g.save();g.clip(new Path2D(curve+' Q0 '+(up+7+drop*2)+' -25 '+(-up)));
+   oval(0,-2,19,6,'#fff4dd');g.restore();
+  }
+  line(curve,'#612329',1.3);
+  shade(0,7+drop*.52,12,2,'#ffd7c590');
+  for(const s of [-1,1])shade(s*24,-up,4,4,'#732b287c');
+  g.restore();texture.needsUpdate=true;
+ }
+ animate(1,0,0,0);
+ return {material,animate};
+}
+
 async function loadActor(name){
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
  let response;
- try{response=await fetch('./people/'+name+'.bin?v=20261212-studio',{signal:controller.signal});}
+ try{response=await fetch('./people/'+name+'.bin?v=20261212-faces',{signal:controller.signal});}
  finally{clearTimeout(timer);}
  if(!response.ok)throw Error(name);
  const data=await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).json();
  const maps={};
  await Promise.all(Object.entries(data.maps).map(async ([id,url])=>{
+  if(data.groups.some(g=>g[4]===+id&&g[2].startsWith('Face_')))return;
   const img=new Image();img.src=url;await img.decode();
   const map=new THREE.Texture(img);map.flipY=false;map.anisotropy=4;
-  if(data.groups.some(g=>g[4]===+id&&g[2].startsWith('Face_')))map.minFilter=THREE.LinearFilter;map.colorSpace=THREE.SRGBColorSpace;
+  map.colorSpace=THREE.SRGBColorSpace;
   map.wrapS=map.wrapT=THREE.RepeatWrapping;map.needsUpdate=true;maps[id]=map;
  }));
  const v=new DataView(bytes(data.vertices).buffer),geo=new THREE.BufferGeometry();
@@ -44,6 +196,26 @@ async function loadActor(name){
  geo.setIndex(new THREE.BufferAttribute(new Uint16Array(bytes(data.indices).buffer),1));
  const materials=data.groups.map(([start,count,label,color,id],i)=>{
   geo.addGroup(start,count,i);
+  if(label.startsWith('Face_'))sculpt(name,geo,start,count);
+  if(label.startsWith('Skin_')){
+   const pos=geo.attributes.position;
+   const neck=data.joints.slice(0,5).reduce((y,v)=>y+v[1],0);
+   for(const j of new Set(geo.index.array.subarray(start,start+count))){
+    const x=pos.getX(j),y=pos.getY(j),z=pos.getZ(j);
+    if(Math.abs(x)<.068&&y>neck-.135&&y<neck+.02){
+     const taper=1-.14*THREE.MathUtils.smoothstep(y,neck-.135,neck-.06);
+     pos.setXYZ(j,x*taper,y,z*taper);
+    }
+   }
+  }
+  if(label==='Cap_Blue'){
+   const pos=geo.attributes.position;
+   for(const j of new Set(geo.index.array.subarray(start,start+count))){
+    const x=pos.getX(j),y=pos.getY(j),z=pos.getZ(j);
+    pos.setXYZ(j,x*1.03,y+.016+.019*THREE.MathUtils.smoothstep(y,1.67,1.76)
+     +.012*THREE.MathUtils.smoothstep(z,.112,.15),z*1.045);
+   }
+  }
   return new THREE.MeshPhongMaterial({name:label,color:new THREE.Color().fromArray(color),map:maps[id]||null,
    shininess:/Steel|Leather/.test(label)?45:8,specular:0x101010,side:THREE.DoubleSide});
  });
@@ -53,18 +225,22 @@ const packs=Promise.allSettled(names.map(loadActor));
 function actor(name,group,staff){
  const model=models[name];if(!model)return;
  const {geo,materials,joints}=model;
+ const face=expression(name,materials.find(m=>m.name.startsWith('Skin_')).color,!!staff);
  const mesh=new THREE.SkinnedMesh(geo,materials.map(m=>{
+  if(m.name.startsWith('Face_'))return face.material;
   if(!staff||!/^(Sweater|Polo|Track_Purple)/.test(m.name))return m;
   const uniform=m.clone();uniform.color.set('#158760');return uniform;
  }));
  const bones=joints.map(pos=>{const b=new THREE.Bone();b.position.fromArray(pos);return b;});
  [-1,0,1,2,3,2,5,6,2,8,9,0,11,12,0,14,15].forEach((parent,i)=>(parent<0?mesh:bones[parent]).add(bones[i]));
  mesh.updateMatrixWorld(true);mesh.bind(new THREE.Skeleton(bones));mesh.frustumCulled=false;
+ bones[4].position.y-=.024;
+ bones[4].scale.setScalar(name==='shorts'||name==='oversized'?1.085:1.04);
  if(staff){
   const badge=new THREE.Mesh(V.box,new THREE.MeshPhongMaterial({color:0xffcb45}));
   badge.scale.set(.09,.044,.014);badge.position.set(.085,.116,.143);bones[2].add(badge);
  }
- group.add(mesh);
+ bones[4].animate=face.animate;group.add(mesh);
  return bones;
 }
 // CMU 07_01, sagittal angles and pelvis roll at 24 Hz, blended with foot placement.
@@ -74,6 +250,11 @@ function pose(m){
  const u=m.userData,b=u.bones;if(!b)return;
  const a=u.amt,q=u.q||0;
  b[4].quaternion.copy(u.kopf.quaternion);
+ const blink=(u.time+u.versatz*.27)%(3.15+u.versatz*.073);
+ const open=Math.round(4*Math.min(1,Math.abs(blink-.085)/.085))*.25;
+ const gaze=u.portrait?0:Math.round(2.4*u.kopfYaw+.75*Math.sin(u.time*1.7+u.versatz));
+ const lift=u.portrait?2:Math.round(1.7*Math.abs(u.kopfYaw));
+ b[4].animate(open,gaze,lift,u.talk||0);
  b[2].rotation.set(.045*a,-.09*Math.sin(q)*a,0);
  for(let i=0;i<2;i++){
   const arm=i?5:8,leg=i?11:14;
@@ -1147,7 +1328,7 @@ export function init(canvas,welt,opts={}){
     const item=product(id);item.position.set(x,y,z);item.rotation.y=yaw;g.add(item);
    }
   }
-  const bones=schoen&&actor(name,k,o.schuerze);
+  const bones=actor(name,k,o.schuerze);
   if(bones){
    k.children.slice().forEach(child=>{if(!child.isSkinnedMesh)k.remove(child);});
    const grip=(index,i,obj)=>{const pivot=gruppe(bones[index]);pivot.quaternion.copy(rest[1-i]);pivot.add(obj);};
@@ -1164,7 +1345,7 @@ export function init(canvas,welt,opts={}){
  /* Grundhaltung und Gehen: Oberschenkel pendeln, Knie beugen sich beim Vorschwingen,
     Fuesse rollen ab, Huefte schwingt leicht, Arme pendeln gegengleich. */
  function bewege(m,phase,ziel,dt){
-  const u=m.userData;u.amt+=(ziel-u.amt)*(1-Math.exp(-dt*11));
+  const u=m.userData;u.time=ZEIT;u.amt+=(ziel-u.amt)*(1-Math.exp(-dt*11));
   const a=u.amt,q=phase*(u.scale<.8?1.22:1.16),s1=Math.sin(q);
   u.q=q;const hub=.914-.056*s1*s1*a;
   u.k.position.y=(hub-.9+Math.sin(ZEIT*1.6+u.versatz)*.003*(1-a))*u.scale;
@@ -1514,17 +1695,32 @@ export function init(canvas,welt,opts={}){
  }
  // Live till portrait, rendered from the same rig as the cashier.
  const booth=litScene(),host=mensch({haut:'#E8B48A',haar:'#5A3825',hemd:'#2E9E4F',schuerze:'#FFC845',hose:'#2C3A44'},'oversized');
- booth.add(host);booth.background=new THREE.Color('#d6e8df');
+ const helper=mensch({haut:'#C68B5E',haar:'#2B1B12',hemd:'#2E9E4F',schuerze:'#FFC845'},'tracksuit');
+ booth.add(host,helper);booth.background=new THREE.Color('#d6e8df');
  const closeUp=new THREE.PerspectiveCamera(33,.8,.05,4);
- closeUp.position.set(0,1.5,1.28);closeUp.lookAt(0,1.43,0);
- let lastPortrait=-1;
- function portrait(t){
-  const c=document.querySelector('#kasse:not([hidden]) .avatar canvas');
-  if(!c||Math.abs(lastPortrait-t)<.06)return;
+
+ let lastPortrait=-1,lastCanvas;
+ function portrait(t,help){
+  const box=document.querySelector((help?'#frag':'#kasse')+':not([hidden]) .avatar');
+  if(!box)return;
+  let c=box.querySelector('canvas');
+  if(!c){
+   c=document.createElement('canvas');c.width=240;c.height=300;
+   box.replaceChildren(c);
+  }
+  if(c===lastCanvas&&Math.abs(lastPortrait-t)<.06)return;
+  lastCanvas=c;
   lastPortrait=t;
-  bewege(host,0,0,.06);
-  host.userData.kopf.rotation.set(.03+.06*Math.sin(t*3),.12*Math.sin(t*1.9),.045*Math.sin(t*2.4));
-  pose(host);
+  host.visible=!help;helper.visible=help;
+  const speaker=help?helper:host,u=speaker.userData;
+  const y=u.bones?(help?1.53:1.47):1.57;
+  closeUp.position.set(0,y+.035,.809);closeUp.lookAt(0,y,0);
+  bewege(speaker,0,0,.06);
+  u.portrait=true;
+  const talking=window.speechSynthesis?.speaking&&!window.speechSynthesis.paused;
+  u.talk=talking?Math.round(2+1.4*Math.sin(t*24)+.6*Math.cos(t*37))*.25:0;
+  u.kopf.rotation.set(.01+.036*Math.sin(t*3)+.04*u.talk,.09*Math.sin(t*1.9),.035*Math.sin(t*2.4));
+  pose(speaker);
   const ratio=renderer.getPixelRatio(),h=Math.min(300/ratio,canvas.clientHeight),w=.8*h;
   renderer.setViewport(0,0,w,h);renderer.setScissor(0,0,w,h);renderer.setScissorTest(true);
   renderer.render(booth,closeUp);
@@ -1555,7 +1751,7 @@ export function init(canvas,welt,opts={}){
  function frame(st){
   const delta=Math.max(0,Math.min(.1,(st.t||0)-tAlt));
   const t=st.t||0,w=canvas.clientWidth||300,h=canvas.clientHeight||300;
-  syncStock(st.cart);welt3d(st,t);if(st.kasse)portrait(t);
+  syncStock(st.cart);welt3d(st,t);if(st.kasse||st.help)portrait(t,st.help);
   if(st.views){
    /* Teamfiguren laufen, wenn sich ihr Team bewegt */
    figuren.forEach((f,j)=>{const o=st.views[j];if(!o)return;const u=f.userData,alt=u.alt||{x:o.x,z:o.z};
@@ -1579,7 +1775,7 @@ export function init(canvas,welt,opts={}){
  }
  /* Alles freigeben (Neuaufbau bei "Shuffle day") */
  function weg(){
-  for(const item of [trolley,booth,...catalog.values()])item.traverse(o=>{o.skeleton?.dispose();o.geometry?.dispose();if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material?.dispose();});
+  for(const item of [trolley,booth,...catalog.values()])item.traverse(o=>{o.skeleton?.dispose();o.geometry?.dispose();if(Array.isArray(o.material))o.material.forEach(m=>{m.map?.dispose();m.dispose();});else o.material?.dispose();});
   env?.dispose();sonne.shadow.dispose();scene.traverse(o=>{o.skeleton?.dispose();if(o.geometry)o.geometry.dispose();const m=o.material;(Array.isArray(m)?m:m?[m]:[]).forEach(x=>{if(x.map)x.map.dispose();x.dispose();});});renderer.dispose();}
  return {frame,preview,resize,setProfi,renderer,weg,layout:welt.layout};
 }

@@ -2,7 +2,7 @@
 
 [Casual People by vinish.dev](https://vinish.dev/free-3d-models/casual-people/) is licensed under [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/).
 
-The game uses Woman in Denim Jacket, Man in Flannel Shirt, Man in Shorts and Cap, Older Man in Cardigan, Woman in Tracksuit, Woman in Summer Dress, Woman in Oversized Sweater and Man in Polo Shirt. The models were repacked with quantised geometry, two skin weights per vertex and colour maps. Clothing colours, accessories, poses and animations have been adapted for this game.
+The game uses Woman in Denim Jacket, Man in Flannel Shirt, Man in Shorts and Cap, Older Man in Cardigan, Woman in Tracksuit, Woman in Summer Dress, Woman in Oversized Sweater and Man in Polo Shirt. The models were repacked with quantised geometry, two skin weights per vertex and colour maps. Facial geometry, expressions, clothing colours, accessories, poses and animations have been adapted for this game.
 
 The walking animation blends a resampled cycle from [Carnegie Mellon University Motion Capture Database](https://mocap.cs.cmu.edu/) subject 07, trial 01 with procedural motion. The database was created with funding from NSF EIA-0196217.
 
