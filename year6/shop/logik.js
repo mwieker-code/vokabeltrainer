@@ -146,6 +146,8 @@ function kundschaft(welt,anzahl,rnd){
  if(anzahl>0)out.push({nr:anzahl,look:6,folgt:leit,x:out[leit].x,z:out[leit].z+0.7,yaw:0,geht:false,phase:0});
  /* eine Person steht fest am Blumenstand */
  out.push({nr:anzahl+1,look:7,x:26.05,z:20.5,yaw:Math.PI/2,fest:true,geht:false,phase:0});
+ // Two customers at the busy till. Leave checkout 1 clear for the player.
+ if(anzahl>=6)for(let i=0;i<2;i++)out.push({nr:out.length,look:8+i,queue:i+1,x:17.92,z:19.92-i*1.19,yaw:i?Math.PI:1.57,fest:true,geht:false,phase:0});
  return {B,leute:out};
 }
 function kundschaftSchritt(welt,K,dt,spieler,rnd){
@@ -168,7 +170,7 @@ function kundschaftSchritt(welt,K,dt,spieler,rnd){
    const f=q.fach;
    if(f.schritt==='nehmen'){
     q.warte-=dt;q.geht=false;
-    if(q.warte<=0){q.greift=false;f.schritt='zurueck';}
+    if(q.warte<=0){q.picked=f.ware;q.greift=false;f.schritt='zurueck';}
     continue;
    }
    const hin=f.schritt==='hin',dx=(hin?f.x:f.mitte)-q.x;

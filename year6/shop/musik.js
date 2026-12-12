@@ -150,6 +150,8 @@ const GERAEUSCH={
  /* Muenze auf der Theke */
  muenze:t=>{glocke(t,3200+Math.random()*600,0.08,0.25);glocke(t+0.05,2600,0.05,0.2);},
  /* Ware in den Korb */
+ bag:t=>{for(let i=0;i<5;i++)zisch(t+i*.045,4600-i*410,1200,.09,.13,1.3);},
+ tin:t=>{glocke(t,865,.09,.22);glocke(t+.075,1120,.06,.12);piep(t,180,80,.11,'sine',.26);},
  korb:t=>{piep(t,260,120,0.12,'sine',0.35);zisch(t,1800,700,0.12,0.12,0.8);},
  /* Automatische Schiebetuer */
  tuer:t=>{zisch(t,300,900,0.55,0.12,0.6);zisch(t+0.25,900,400,0.5,0.08,0.6);},

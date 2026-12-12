@@ -36,10 +36,11 @@ function einstellungen(){
  const wert=n=>{const e=document.querySelector('input[name="'+n+'"]:checked');return e?e.value:'';};
  G.lang=wert('laenge')==='lang';G.profi=wert('schild')==='profi';
  G.tafel=!!($('tafel')&&$('tafel').checked);
+ G.studio=$('quality').value==='studio';G.selfScan=$('selfScan').checked;
  G.schoen=!$('schoen')||$('schoen').checked;
  G.mischen=!!($('mischen')&&$('mischen').checked);
  G.name=($('name')&&$('name').value.trim())||'';
- const d=laden();d.einst={mischen:G.mischen,duellArt:$('duellArt')?$('duellArt').value:'finden',schoen:G.schoen,lang:G.lang,profi:G.profi,tafel:G.tafel,name:G.name,
+ const d=laden();d.einst={mischen:G.mischen,duellArt:$('duellArt')?$('duellArt').value:'finden',schoen:G.schoen,studio:G.studio,selfScan:G.selfScan,lang:G.lang,profi:G.profi,tafel:G.tafel,name:G.name,
   team1:$('team1')?$('team1').value:'',team2:$('team2')?$('team2').value:'',runden:$('runden')?$('runden').value:'4',frist:$('frist')?$('frist').value:'90',duellHoeren:!!($('duellHoeren')&&$('duellHoeren').checked),duellSplit:!!($('duellSplit')&&$('duellSplit').checked)};
  sichern(d);
 }
@@ -59,9 +60,9 @@ function einstellungenLaden(){
 /* ---------------- Start ---------------- */
 function zeige(id){for(const s of ['menu','stage','over'])if($(s))$(s).hidden=s!==id;document.body.classList.toggle('im-spiel',id==='stage');}
 function start(modus,rnd){
- const grafik=G.schoen;
+ const grafik=G.schoen,studio=G.studio;
  einstellungen();
- if(R&&grafik!==G.schoen){R.weg();R=null;}
+ if(R&&(grafik!==G.schoen||studio!==G.studio)){R.weg();R=null;}
  G.vel={v:0,s:0};G.fov=FOV;G.fov2=FOV;G.sprint=0;G.zuletzt=[];
  G.split=false;G.p2=null;G.hover2=null;G.sperre=[0,0];document.body.classList.remove('split');
  /* Shuffle day: bei jedem Spiel eine neue Anordnung */
@@ -178,6 +179,7 @@ function zeichneWare(){
     +'<div class="w-knoepfe">'+(name?'<button id="wHoer" class="klein">🔊</button>':'')+'<button id="wNehmen" class="primaer">Put in basket · '+L.preis(w.p*a.anz)+'</button></div>'
     +(imKorb?'<p class="w-info">Already in your basket: '+imKorb+'</p>':''));
  box.hidden=false;
+ R?.preview(box.querySelector('.w-bild'),a.id);
  $('wZu').onclick=schliesseWare;
  if($('wDe'))$('wDe').onclick=()=>{a.de=true;zeichneWare();};
  if($('wHoer'))$('wHoer').onclick=()=>sprich(w.en);
@@ -188,7 +190,7 @@ function zeichneWare(){
 function schliesseWare(){G.ware=null;if($('ware'))$('ware').hidden=true;}
 function nehmen(id,anz){
  if(G.zustand!=='laden'&&!(preisDuell()&&G.duell.phase==='suche'&&!G.split))return false;
- G.korb[id]=(G.korb[id]||0)+(anz||1);sfx('korb');
+ G.korb[id]=(G.korb[id]||0)+(anz||1);sfx(['dose','konserve','flachdose'].includes(welt.byId[id].form)?'tin':['tuete','sack'].includes(welt.byId[id].form)?'bag':'korb');
  G.zuletzt=(G.zuletzt||[]).filter(x=>x!==id).concat(id);flieg(welt.byId[id].emo,anz||1);
  schliesseWare();korbKnopf(true);zettel();
  meldung('🧺 '+L.gross(L.menge(welt.byId[id],anz||1))+' – in your basket.');
@@ -244,7 +246,27 @@ function kasseOeffnen(trotzdem){
  const geld=DAT.GELD.slice();while(geld.reduce((a,b)=>a+b,0)<summe)geld.unshift(2000);
  G.kasse={geld,schritte:L.kassenSchritte(welt,summe),i:0,richtig:0,anzahl:0,summe,auswahl:[],gezahlt:0,wechsel:0,antwort:null};
  G.zustand='kasse';schliesseWare();if($('korb'))$('korb').hidden=true;
- musik('leise',true);sfx('scan',L.korbAnzahl(G.korb));
+ musik('leise',true);
+ const K=G.kasse;
+ K.items=Object.entries(G.korb).flatMap(([id,n])=>Array(n).fill(id));K.scan=K.items[0];
+ if(G.selfScan&&box){
+  K.pending=true;
+  box.innerHTML='<div class="k-karte"><h2>Self-checkout</h2><p id="scanCount" aria-live="polite"></p><div class="w-bild" id="scanItem"></div><button class="primaer" id="scanOne">Scan item</button> <button class="zweit" id="scanAll">Scan all</button></div>';
+  box.hidden=false;
+  let index=0,subtotal=0;
+  const next=()=>{
+   K.scan=K.items[index];
+   $('scanCount').textContent=(index+1)+' / '+K.items.length+' · '+L.preis(subtotal);
+   $('scanItem').textContent=welt.byId[K.scan].emo;R?.preview($('scanItem'),K.scan);
+  };
+  const scan=all=>{
+   const n=all?K.items.length-index:1;sfx('scan',n);
+   for(let j=0;j<n;j++)subtotal+=welt.byId[K.items[index++]].p;
+   if(index<K.items.length)next();else{K.pending=false;kasseSchritt();}
+  };
+  $('scanOne').onclick=()=>scan(false);$('scanAll').onclick=()=>scan(true);next();return true;
+ }
+ sfx('scan',K.items.length);
  kasseSchritt();
  return true;
 }
@@ -257,7 +279,7 @@ function kasseSchritt(){
  const sagt=s.art==='frage'?(K.antwort||'…'):s.sagt;
  if(!box)return;
  box.innerHTML='<div class="k-buehne">'
-  +(K.i===0?'<div class="k-band" aria-hidden="true"><div class="k-band-lauf"></div>'+bon.zeilen.slice(0,10).map((z,k)=>'<span style="--i:'+k+'">'+welt.byId[z.id].emo+'</span>').join('')+'<i class="k-scanner"></i></div>':'')
+  +(K.i===0?'<div class="k-band" aria-hidden="true"><div class="k-band-lauf"></div>'+K.items.slice(0,10).map((id,k)=>'<span style="--i:'+k+'">'+welt.byId[id].emo+'</span>').join('')+'<i class="k-scanner"></i></div>':'')
   +'<div class="k-display" aria-label="Till display"><div class="k-posten">'+bon.zeilen.map((z,k)=>'<div style="--i:'+k+'"><span>'+(z.n>1?z.n+'× ':'')+esc(z.name)+'</span><span>'+L.betrag(z.summe)+'</span></div>').join('')+'</div>'
   +'<div class="k-total"><span>TOTAL</span><b>'+L.betrag(K.summe)+'</b></div></div>'
   +'<div class="k-person"><div class="avatar" aria-hidden="true"><i class="haar"></i><i class="gesicht"></i><i class="koerper"></i></div><span class="k-schild">'+KASSIERERIN+'</span></div>'
@@ -265,6 +287,11 @@ function kasseSchritt(){
   +'</div><div class="k-aufgabe" id="kAufgabe"></div>'
   +'<p class="k-fort">Checkout · step '+(K.i+1)+' of '+K.schritte.length+'</p>';
  box.hidden=false;
+ if(R){
+  const portrait=document.createElement('canvas');portrait.width=240;portrait.height=300;
+  box.querySelector('.avatar').replaceChildren(portrait);
+ }
+ if(R)box.querySelectorAll('.k-band span').forEach((el,i)=>R.preview(el,K.items[i],false));
  if($('kHoer'))$('kHoer').onclick=()=>sprich(sagt);
  if(sagt&&sagt!=='…')sprich(sagt);
  const auf=$('kAufgabe');
@@ -275,7 +302,7 @@ function kasseSchritt(){
  auf.querySelectorAll('[data-opt]').forEach(b=>b.onclick=()=>antworte(s.optionen[+b.dataset.opt]));
 }
 function antworte(text){
- const K=G.kasse;if(!K)return false;const s=K.schritte[K.i];if(!s||s.beantwortet)return false;
+ const K=G.kasse;if(!K||K.pending)return false;const s=K.schritte[K.i];if(!s||s.beantwortet)return false;
  s.beantwortet=true;const ok=text===s.richtig;K.anzahl++;if(ok)K.richtig++;
  ton(ok?'ok':'no');
  const auf=$('kAufgabe');
@@ -788,7 +815,7 @@ function splitNehmen(i){
  const p=i?G.p2:G.p,h=L.blickTreffer(welt,p,GREIF);
  if(!h){halbMeldung(i,'Look straight at a product and go closer.');return false;}
  const id=h.platz.id;
- if(D.typ==='preis'){if(D.fertig[i])return false;const k=D.koerbe[i];k[id]=(k[id]||0)+1;D.stapel[i].push(id);sfx('korb');
+ if(D.typ==='preis'){if(D.fertig[i])return false;const k=D.koerbe[i];k[id]=(k[id]||0)+1;D.stapel[i].push(id);sfx(['dose','konserve','flachdose'].includes(welt.byId[id].form)?'tin':['tuete','sack'].includes(welt.byId[id].form)?'bag':'korb');
   halbMeldung(i,'+ '+welt.byId[id].schild+' · '+L.preis(welt.byId[id].p));duellAnzeige();return true;}
  if(passt(D,id)){D.aktiv=i;return duellWahl(id);}
  G.sperre[i]=uhr()+3;sfx('falsch');halbMeldung(i,'✗ That\'s '+welt.byId[id].en+'. Wait 3 seconds!');
@@ -903,7 +930,7 @@ let R=null,laeuft=false,zuletzt=0;
 const beruehrung=typeof window!=='undefined'&&('ontouchstart' in window||(navigator.maxTouchPoints||0)>0);
 function starte3d(){
  if(R||!window.ShopRender)return;
- try{R=window.ShopRender.init($('welt'),welt,{mobil:beruehrung,profi:G.profi,schoen:G.schoen});const l=$('laden');if(l)l.hidden=true;}
+ try{R=window.ShopRender.init($('welt'),welt,{mobil:beruehrung,studio:G.studio,profi:G.profi,schoen:G.schoen});const l=$('laden');if(l)l.hidden=true;}
  catch(e){const l=$('laden');if(l){l.hidden=false;l.textContent='Sorry, 3D does not work on this device.';}return;}
  if(!laeuft&&typeof requestAnimationFrame==='function'){laeuft=true;zuletzt=performance.now();requestAnimationFrame(schleife);}
 }
@@ -929,7 +956,7 @@ function schleife(jetzt){
   const fb=$('fragen');if(fb){const an=!G.frage&&!G.ware&&fragenErlaubt()&&L.nahBeiPersonal(welt,G.p);fb.hidden=!an;const t='💬 Talk to '+PERSONAL_NAME+(PAD.stand.length?' (✕ / A)':'');if(an&&fb.textContent!==t)fb.textContent=t;}
   const leute=G.leute?G.leute.leute:[];
   if(R&&G.split&&G.p2)R.frame({t:G.t,leute,views:[{x:G.p.x,z:G.p.z,yaw:G.p.yaw,pitch:G.p.pitch,hover:G.hover,fov:G.fov},{x:G.p2.x,z:G.p2.z,yaw:G.p2.yaw,pitch:G.p2.pitch,hover:G.hover2,fov:G.fov2}]});
-  else if(R)R.frame({leute,fov:G.fov,kasse:G.zustand==='kasse',x:G.p.x,z:G.p.z,yaw:G.p.yaw,pitch:G.p.pitch,t:G.t,bob:Math.sin(G.schritt*5.2)*(0.03+0.02*(G.sprint||0)),hover:G.ware?welt.plaetze.find(p=>p.id===G.ware.id):G.hover});
+  else if(R)R.frame({leute,cart:G.korb,showCart:G.zustand==='laden'&&!G.ware&&['liste','hoeren','budget','rezept'].includes(G.modus),scan:G.kasse?.scan,fov:G.fov,kasse:G.zustand==='kasse',x:G.p.x,z:G.p.z,yaw:G.p.yaw,pitch:G.p.pitch,t:G.t,bob:Math.sin(G.schritt*5.2)*(0.03+0.02*(G.sprint||0)),hover:G.ware?welt.plaetze.find(p=>p.id===G.ware.id):G.hover});
   zeichneKarte($('karte'));
   if(!$('grosskarte').hidden)zeichneKarte($('grosskarte').querySelector('canvas'),true);
  }
@@ -1022,7 +1049,11 @@ function binden(){
  document.querySelectorAll('[data-modus]').forEach(b=>b.onclick=()=>start(b.dataset.modus));
  if($('heldBild')&&window.ShopBild)try{window.ShopBild($('heldBild'));}catch(e){}
 }
-einstellungenLaden();binden();menu();musikKnopf();
+einstellungenLaden();
+$('quality').value=!$('schoen').checked?'light':laden().einst?.studio===false?'normal':'studio';
+$('quality').onchange=()=>{$('schoen').checked=$('quality').value!=='light';};
+$('selfScan').checked=!!laden().einst?.selfScan;
+binden();menu();musikKnopf();
 /* Die gemeinsame Leiste "Toene / Animationen" (assets/feedback.js) hier englisch beschriften */
 /* Ton freischalten: jede echte Eingabe weckt ihn auf */
 for(const art of ['pointerdown','touchend','keydown','click'])addEventListener(art,()=>musik('wecken'),{capture:true,passive:true});

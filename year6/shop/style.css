@@ -445,3 +445,12 @@ body.schoen .stimmung::after{content:"";position:absolute;inset:0;background:rgb
 .k-buehne{grid-template-areas:"band band" "blase person" "display person"}
 .k-band{grid-area:band}
 .k-buehne.f-buehne{grid-template-areas:"blase person"}
+
+.w-bild.inspect{width:clamp(104px,30vw,166px);height:auto;background:#f6f2e9;overflow:hidden;box-shadow:inset 0 0 0 1px #0001}
+.inspect canvas{display:block;width:100%;cursor:grab;touch-action:none}
+.inspect canvas:active{cursor:grabbing}
+.inspect::after{content:"↔ Rotate";color:#30544d;font-size:12px;padding-bottom:7px;font-weight:700}
+.k-band canvas{width:46px;height:46px;border-radius:10px}
+#scanItem{margin:8px auto 16px}
+@media(max-height:490px){.w-bild.inspect{width:98px}.k-karte:has(#scanItem){margin-top:0;padding:8px}.k-karte:has(#scanItem) h2{margin:0}}
+.avatar canvas{display:block;width:100%;height:100%;object-fit:cover;border-radius:68px 68px 18px 18px}

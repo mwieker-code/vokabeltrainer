@@ -422,6 +422,23 @@ ok(DAT.WAREN.find(x=>x.id==='milk').form==='milch','Milch als Flasche mit Griff'
  druck(1,K_.X);ok(D.phase==='ergebnis'&&D.teams[0].punkte>D.teams[1].punkte&&/wins this round/.test(d.getElementById('ansage').textContent),'beide fertig: Wertung, Team 1 gewinnt die Runde');
  S.menu();d.getElementById('duellArt').value='finden';d.getElementById('duellSplit').checked=false;S.padQuelle(()=>[]);}
 
+/* Selbstbedienung: jede Einheit genau einmal, danach das gewohnte Gespraech. */
+{
+ const choice=d.getElementById('quality'),self=d.getElementById('selfScan');
+ for(const level of ['light','normal','studio']){
+  choice.value=level;choice.onchange();self.checked=true;S.start('liste',L.zufall(9));
+  ok(G.studio===(level==='studio')&&G.schoen===(level!=='light'),'Grafikstufe '+level);
+  S.nehmen('apple',2);S.nehmen('milk',1);
+  ok(S.kasseOeffnen(true)&&G.kasse.pending,'Waren am Scanner');
+  d.getElementById('scanOne').click();
+  ok(d.getElementById('scanCount').textContent.startsWith('2 / 3'),'zweite Einheit');
+  d.getElementById('scanOne').click();
+  ok(G.kasse.scan==='milk','Milch als letzte Ware');
+  d.getElementById(level==='normal'?'scanOne':'scanAll').click();
+  ok(!G.kasse.pending&&G.kasse.i===0&&d.getElementById('kSagt')&&G.kasse.summe===L.korbSumme(welt,G.korb),'Gespraech und Gesamtpreis');
+  S.menu();
+ }
+}
 /* Spieleseite */
 const hub=fs.readFileSync(path.join(root,'year6/games/index.html'),'utf8');
 ok(hub.includes('href="../shop/"')&&hub.includes('../shop/bild.js?v='+fassung),'Year 6: Kachel auf der Spieleseite');
