@@ -439,6 +439,25 @@ ok(DAT.WAREN.find(x=>x.id==='milk').form==='milch','Milch als Flasche mit Griff'
   S.menu();
  }
 }
+/* Wegweiser: kein Segment darf Regale oder Kassen schneiden. */
+for(const seed of [0,5,11]){
+ const shop=L.bauen(DAT,{mischen:seed}),random=L.zufall(seed+1),reachable=L.erreichbar(shop);
+ for(const id of [...shop.waren.map(w=>w.id),'checkout']){
+  let start=shop.START;
+  if(seed)do{start={x:random()*shop.W,z:random()*shop.D};}
+   while(!L.frei(shop,start.x,start.z)||!reachable(start.x,start.z));
+  const path=L.route(shop,start,id);
+  const target=path.at(-1),shelf=shop.plaetze.find(p=>p.id===id);
+  ok(target&&(shelf?shelf.vorne.includes(target):L.inKassenZone(shop,target)),id+' Ziel vor dem Regal oder an der Kasse');
+  ok(path.every((b,i)=>{
+   if(!i)return true;
+   const a=path[i-1],n=Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)/.01);
+   for(let j=1;j<=n;j++)if(!L.frei(shop,a.x+(b.x-a.x)*j/n,a.z+(b.z-a.z)*j/n))return false;
+   return true;
+  }),id+' freier Weg bei Anordnung '+seed);
+ }
+}
+
 /* Spieleseite */
 const hub=fs.readFileSync(path.join(root,'year6/games/index.html'),'utf8');
 ok(hub.includes('href="../shop/"')&&hub.includes('../shop/bild.js?v='+fassung),'Year 6: Kachel auf der Spieleseite');

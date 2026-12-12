@@ -469,7 +469,63 @@ function erreichbar(welt,schritt){
  return (x,z)=>{const [i,j]=zelle(x,z);return i>=0&&j>=0&&i<cw&&j<ch&&!!seen[j*cw+i];};
 }
 
-window.ShopLogik={bauen,frei,bewegen,inKassenZone,richtung,strahl,strahlBox,treffer,blickTreffer,
+// Plan through walkable cells, then remove bends only along clear sightlines.
+// Customers move, so the route uses fixed fixtures only.
+const walkable=new WeakMap();
+function route(welt,p,id){
+ const goals=id==='checkout'?[{x:13.2,z:19.2}]:welt.plaetze.find(pl=>pl.id===id)?.vorne;
+ if(!goals)return [];
+ const step=.2,cols=Math.ceil(welt.W/step),size=cols*Math.ceil(welt.D/step);
+ const point=i=>({x:(i%cols+.5)*step,z:(Math.floor(i/cols)+.5)*step});
+ let grid=walkable.get(welt);
+ if(!grid){
+  grid=new Uint8Array(size);
+  for(let i=0;i<size;i++){const a=point(i);grid[i]=frei(welt,a.x,a.z,welt.R+.012);}
+  walkable.set(welt,grid);
+ }
+ // Test the whole segment against expanded fixtures. Sampling alone
+ // can miss the corner of a shelf on a diagonal.
+ function clear(a,b){
+  const origin=[a.x,0,a.z],dir=[b.x-a.x,0,b.z-a.z],r=welt.R-1e-7;
+  for(const h of welt.hin){
+   const t=strahlBox(origin,dir,{x1:h.x1-r,x2:h.x2+r,y1:-1,y2:1,z1:h.z1-r,z2:h.z2+r});
+   if(t!==null&&t<=1)return false;
+  }
+  return true;
+ }
+ function nearest(a){
+  let best=-1,min=Infinity;
+  for(let z=Math.floor(a.z/step)-4;z<=Math.floor(a.z/step)+4;z++)
+   for(let x=Math.floor(a.x/step)-4;x<=Math.floor(a.x/step)+4;x++){
+    const i=z*cols+x;if(!grid[i])continue;
+    const b=point(i),d=Math.hypot(a.x-b.x,a.z-b.z);
+    if(d<min&&clear(a,b)){best=i;min=d;}
+   }
+  return best;
+ }
+ const start=nearest(p),targets=goals.map(nearest),queue=[start];
+ if(start<0)return [];
+ const prev=new Int32Array(size).fill(-1);prev[start]=start;
+ for(let k=0;k<queue.length;k++){
+  const i=queue[k];
+  if(targets.includes(i)){
+   const raw=[goals[targets.indexOf(i)]];
+   for(let j=i;j!==start;j=prev[j])raw.push(point(j));
+   raw.push(point(start));
+   const path=[{x:p.x,z:p.z}];
+   for(let j=raw.length-1;j>=0;){
+    const from=path[path.length-1];
+    let next=0;while(next<j&&!clear(from,raw[next]))next++;
+    path.push(raw[next]);j=next-1;
+   }
+   return path;
+  }
+  for(const j of [i+1,i-1,i+cols,i-cols])if(grid[j]&&prev[j]<0){prev[j]=i;queue.push(j);}
+ }
+ return [];
+}
+
+window.ShopLogik={route,bauen,frei,bewegen,inKassenZone,richtung,strahl,strahlBox,treffer,blickTreffer,
  betrag,preis,gross,menge,zufall,mischen,liste,korbAnzahl,korbSumme,listeStand,budgetStand,minimum,vergleiche,
  wechselOptionen,bezahlt,kassenSchritte,duellAufgaben,duellPunkte,wuensche,preisWertung,seiteVon,wo,ORTFARBE,bon,sterne,erreichbar,AUGE,ZAHL,
  bahnen,kundschaft,kundschaftSchritt,frageFormen,nahBeiPersonal,wagenPunkt,bereich,istPlural,nachbarn,nachbarText,lageSatz,kundenFrage,lageOptionen,raetsel,rezeptStand};

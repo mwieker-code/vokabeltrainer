@@ -431,17 +431,17 @@ body.schoen .stimmung{display:block;background:radial-gradient(ellipse 80% 75% a
 body.schoen .stimmung::after{content:"";position:absolute;inset:0;background:rgba(255,186,110,.07);mix-blend-mode:soft-light}
 
 /* ---------- Spielgefuehl ---------- */
-.flug{position:absolute;z-index:9;font-size:42px;pointer-events:none;filter:drop-shadow(0 4px 6px rgba(0,0,0,.3))}
+
 .korb-emo{font-size:16px;letter-spacing:-2px}
 .korb-emo:empty{display:none}
-/* Kassenband: Waren laufen zum Scanner, je Ware ein Piep (0,22 s Abstand wie sfx 'scan') */
+/* Der Scanner piept beim Eintreffen jeder Ware. */
 .k-band{grid-column:1/-1;position:relative;height:58px;border-radius:14px;background:#2A2F33;overflow:hidden;box-shadow:inset 0 0 0 4px #3E474F}
 .k-band-lauf{position:absolute;inset:8px 0;background:repeating-linear-gradient(90deg,#1B1F22 0 26px,#262B2F 26px 30px);animation:band .6s linear infinite}
 @keyframes band{to{background-position:30px 0}}
-.k-band span{position:absolute;top:8px;left:-50px;font-size:34px;animation:aufsBand 1.1s ease-out forwards;animation-delay:calc(var(--i)*0.22s)}
-@keyframes aufsBand{0%{left:-50px;opacity:1}70%{left:calc(100% - 120px);opacity:1}100%{left:calc(100% - 70px);opacity:0;transform:scale(.6)}}
-.k-scanner{position:absolute;right:56px;top:6px;bottom:6px;width:6px;border-radius:3px;background:#FF3B3B;box-shadow:0 0 12px 4px rgba(255,59,59,.6);animation:scanblink .22s step-end infinite}
-@keyframes scanblink{50%{opacity:.35}}
+.k-band span{position:absolute;top:8px;left:-50px;font-size:34px;animation:aufsBand .88s linear forwards;animation-delay:calc(var(--i)*0.22s)}
+@keyframes aufsBand{0%{left:-50px;opacity:1}93%{opacity:1}100%{left:calc(100% - 82px);opacity:0;transform:scale(.85)}}
+.k-scanner{position:absolute;right:56px;top:6px;bottom:6px;width:6px;border-radius:3px;background:#FF3B3B;box-shadow:0 0 12px 4px rgba(255,59,59,.6);opacity:.4}
+
 .k-buehne{grid-template-areas:"band band" "blase person" "display person"}
 .k-band{grid-area:band}
 .k-buehne.f-buehne{grid-template-areas:"blase person"}
@@ -454,3 +454,138 @@ body.schoen .stimmung::after{content:"";position:absolute;inset:0;background:rgb
 #scanItem{margin:8px auto 16px}
 @media(max-height:490px){.w-bild.inspect{width:98px}.k-karte:has(#scanItem){margin-top:0;padding:8px}.k-karte:has(#scanItem) h2{margin:0}}
 .avatar canvas{display:block;width:100%;height:100%;object-fit:cover;border-radius:68px 68px 18px 18px}
+
+/* Hilltop Market */
+@media screen{
+ body{background:#0b352c radial-gradient(ellipse at 60% 0,#195844,transparent 65%) fixed}
+ main.shop{max-width:1070px;padding:18px clamp(14px,3vw,34px) 42px}
+ #menu>header{padding-bottom:18px}
+ #menu>header span{font-size:11px;letter-spacing:.18em}
+ #menu>header .config{background:#ffffff12;border:1px solid #ffffff36;color:#fff;display:flex;align-items:center;gap:7px}
+ .config svg{width:18px}
+ .held{display:flex;flex-direction:row-reverse;align-items:stretch;background:#fcf5e4;border-radius:28px;box-shadow:0 12px 30px #001c1433}
+ .held img{width:62%;object-fit:cover;object-position:53% center;min-height:290px}
+ .held-text{width:38%;padding:clamp(22px,3vw,37px);position:relative;background:inherit;color:#103d32;display:flex;flex-direction:column;justify-content:center}
+ .held-text::after{content:"";position:absolute;inset:0 -36px 0 auto;width:38px;background:inherit;clip-path:polygon(0 0,100% 0,10% 100%,0 100%)}
+ .marke{display:flex;align-items:center;gap:7px;letter-spacing:.1em;color:#206946;font:800 13px/1.1 system-ui,sans-serif}
+ .marke svg{width:27px;fill:#ffbe38}
+ .held h1{font-size:clamp(46px,6.6vw,78px);font-weight:850;line-height:.95;letter-spacing:-.045em;margin:15px 0}
+ .held h1 em{display:block;color:#ce4831;font:inherit}
+ .lead{font-size:16px;line-height:1.43;color:#405b52;max-width:32ch}
+ #menu h2{font-size:24px;margin:22px 0 12px}
+ .modi{grid-template-columns:repeat(4,minmax(0,1fr));gap:13px}
+ .modi button{display:block;align-content:start;padding:17px 18px 20px;box-shadow:0 3px 0 #04271f;background:#fffaf0;border-radius:17px}
+ .modi button::after{content:"↗";position:absolute;inset:16px 16px auto auto;background:transparent;color:#779288;font-size:19px;width:auto;line-height:1;transition:transform .18s}
+ .modi button:hover::after{transform:translate(2px,-2px)}
+ .modi button:hover{background:#fff;box-shadow:0 7px 15px #041e1944}
+ .m-icon{width:42px;height:42px;border-radius:13px;margin:0 0 12px;background:color-mix(in srgb,var(--f) 21%,#fff);color:color-mix(in srgb,var(--f) 66%,black)}
+ .m-icon svg{width:26px}
+ .m-name{letter-spacing:-.035em;color:#153a31}
+ .m-info{margin-top:4px;color:#51605e;line-height:1.38}
+ .m-best{color:#925703}
+ .einstellungen details{grid-column:1/-1;order:5;color:#c4ded3;font-size:14px}
+ .einstellungen details a{color:#ffe59c}
+ fieldset{min-width:0;background:#ffffff09}
+ fieldset select{max-width:100%}
+ .einstellungen input[type=text]{min-width:0;max-width:100%}
+ #options{scroll-margin:20px}
+ .hud{gap:7px}
+ .rund{background:#0b362ef5;border:1px solid #ffffff55;box-shadow:0 3px 10px #0e241b33}
+ .korbknopf{border-radius:14px;background:#ffcd4c;color:#133b30;gap:9px}
+ .korbknopf svg{width:24px}
+ .korbknopf small{border-left:1px solid #73552566;padding-left:9px;font-size:15px;font-variant-numeric:tabular-nums}
+ .korb-emo{display:none}
+ .zettel{transform:none;background:#fffaf0f7;border-radius:18px;padding:13px 15px;box-shadow:0 6px 25px #0d221e3b;border:1px solid #fff9}
+ .zettel::before{display:none}
+ .z-kopf{padding:0;color:#15392e}
+ .z-kopf b{letter-spacing:-.03em}
+ .z-info,.z-knoepfe{margin-left:0}
+ #zListe{padding:0}
+ #zListe li{border-bottom:1px solid #12382c13;min-height:36px;font-size:15px}
+ #zListe .haken{border-radius:6px;border:1.6px solid #b2c3b9;width:17px;height:17px;line-height:15px;font-size:13px}
+ #zListe .ok .haken{background:#168359;color:white;border-color:#168359}
+ #zListe .extra .haken,#zListe .zuviel .haken{border-color:currentColor}
+ .wo[aria-pressed=true]{color:white;background:#007963}
+ #progress{background:#ddefdb;color:#145035;font-size:13px;border-radius:7px;padding:3px 7px;font-weight:800;white-space:nowrap}
+ .zettel:has(#progress:not([hidden])) .z-kopf{padding-bottom:9px;margin-bottom:6px;background:linear-gradient(to right,#16986b var(--done),#dce4da var(--done)) bottom/100% 4px no-repeat}
+ .zettel.zu{padding-block:7px}
+ .zettel.zu .z-kopf{margin:0!important}
+ .z-knoepfe .klein{background:#fff;border:1px solid #d5dfd6;color:#124638;font-size:14px}
+ #meldung{top:auto;bottom:15%;border-radius:14px;background:#103e34f5;font-size:15px;width:max-content;max-width:min(86vw,410px)}
+ #hinweis{border:1px solid #ffffff63;border-radius:13px;background:#0b372ff5;max-width:96vw;white-space:normal}
+ #hinweis small{background:#ffe5a0;color:#213e34;border-radius:6px;padding:2px 6px;white-space:nowrap}
+ #karte{border:3px solid #fffaf0;box-shadow:0 6px 22px #102e2752}
+ #korb .k-emo canvas{display:block;width:46px;height:46px;border-radius:9px}
+ .w-ort{color:#143a2f;background:color-mix(in srgb,var(--o) 34%,white)}
+ .w-preis{color:#116c47}
+ .w-bild.inspect{border:1px solid #e5dfcf}
+ .blatt{border:1px solid #fff9}
+ .blatt .primaer{background:#116448}
+ #kasse{background:linear-gradient(140deg,#0b352ee8,#165846e8);color:#fffaf0}
+ #kasse .k-karte,#kasse .k-blase,#kasse .k-schild,#kasse .k-optionen button,#kasse .k-aufgabe{color:var(--ink)}
+ #kasse .k-aufgabe{background:#fffaf0;border-radius:20px;padding:12px 18px}
+ #kasse .k-fort{color:#fffaf0}
+ #kasse .k-display{box-shadow:inset 0 0 0 2px #517867,0 6px 16px #04231b3b}
+ .k-band{box-shadow:inset 0 0 0 4px #667576}
+ .k-band span{top:5px}
+ .avatar canvas{border:3px solid #fffaf0}
+ .bon{transform:rotate(.4deg)}
+ .bon::selection{background:#ffdf89}
+ .bon .b-laden::before{content:"";display:block;width:40px;height:7px;background:repeating-linear-gradient(110deg,#12664f 0 6px,transparent 6px 9px);margin:0 auto 9px}
+ .bon .b-laden{color:#103e34}
+ .bon .b-klein{font-size:12px}
+ .e-karte{box-shadow:0 10px 24px #09241a33}
+}
+@media screen and (max-width:900px){
+ .modi{grid-template-columns:1fr 1fr}
+ .modi button{display:flex;padding:14px;align-items:flex-start}
+ .modi button::after{display:none}
+ .m-icon{margin:0}
+ .held img{min-height:250px;width:58%}
+ .held-text{width:42%}
+ .lead{font-size:14px}
+}
+@media screen and (max-width:630px){
+ #menu>header span{font-size:9px;letter-spacing:.08em;text-align:center}
+ #menu>header a{font-size:13px;padding:8px 11px;white-space:nowrap}
+ .held{display:block;border-radius:20px}
+ .held img{min-height:0;width:100%;aspect-ratio:2.16}
+ .held-text{width:auto;padding:17px 19px}
+ .held-text::after{display:none}
+ .held h1{font-size:clamp(30px,9vw,46px);margin:7px 0}
+ .held h1 em{display:inline}
+ .lead{max-width:45ch}
+ .marke{font-size:11px}
+ .marke svg{width:21px}
+ .modi{gap:9px}
+ .modi button{display:block;padding:13px}
+ .m-icon{width:35px;height:35px;margin-bottom:8px}
+ .m-icon svg{width:22px}
+ .m-name{font-size:17px}
+ .m-info{font-size:13px}
+ .hud{gap:5px;padding-inline:6px}
+ .rund{width:37px;height:39px}
+ .korbknopf{min-height:39px;padding:5px 8px;gap:6px}
+ .korbknopf svg{width:20px}
+ .korbknopf small{display:none}
+ .zettel{max-width:calc(100vw - 167px);padding:7px 9px;max-height:37dvh}
+ .z-kopf{gap:4px}
+ .z-kopf b{font-size:15px}
+ #progress{font-size:11px;padding:3px}
+ #zListe li{font-size:13px;gap:5px;min-height:31px}
+ #zListe li small{font-size:10px}
+ .z-knoepfe .klein{font-size:12px;padding:4px 6px}
+ #meldung{bottom:25%;font-size:13px}
+ .w-name{overflow-wrap:anywhere;font-size:19px}
+}
+@media screen and (max-height:480px){
+ .zettel{max-height:42dvh}
+ #kasse .k-aufgabe{padding:8px}
+ #meldung{bottom:7%}
+}
+#direction{position:absolute;right:10px;bottom:170px;display:flex;align-items:center;gap:8px;pointer-events:none;padding:6px 12px 6px 6px;background:#103e34f5;color:#fff;border-radius:22px;box-shadow:0 4px 12px #0c302c42;max-width:185px;font-size:14px}
+#direction span{display:grid;place-items:center;flex:none;width:29px;height:29px;line-height:1;border-radius:50%;font-weight:900;background:#ffcd4c;color:#153a31;font-size:23px}
+#korb .k-emo{width:46px;flex-shrink:0}
+#stage:has(#ware:not([hidden]),#korb:not([hidden]),#kasse:not([hidden]),#frag:not([hidden])) :is(#fadenkreuz,#meldung,#hinweis){display:none}
+@media(max-width:560px){#direction{bottom:128px;font-size:12px;max-width:160px}#meldung{bottom:29%}}
+@media(max-height:480px){#direction{bottom:164px;font-size:12px}}
