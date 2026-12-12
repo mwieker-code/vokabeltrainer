@@ -15,7 +15,7 @@ main.shop{max-width:760px;margin:0 auto;padding:12px 16px 28px}
 #menu>header a{color:var(--wald);background:var(--gelb);text-decoration:none;font-weight:700;padding:8px 16px;border-radius:999px;font-size:15px}
 #menu>header span{font:600 11px/1 "JetBrains Mono",ui-monospace,Menlo,monospace;letter-spacing:.14em;color:var(--hell)}
 .held{position:relative;border-radius:26px;overflow:hidden;box-shadow:0 18px 40px rgba(0,0,0,.35);background:#8FD0F0}
-.held canvas{display:block;width:100%;height:auto;aspect-ratio:960/420}
+.held img{display:block;width:100%;height:auto;aspect-ratio:960/420}
 .held-text{padding:16px 20px 20px;background:var(--papier);color:var(--ink)}
 .marke{margin:0;font-weight:800;color:var(--gruen);letter-spacing:.02em;font-size:15px;text-transform:uppercase}
 h1{font-size:clamp(34px,7vw,50px);line-height:1;letter-spacing:-.03em;margin:4px 0 8px}

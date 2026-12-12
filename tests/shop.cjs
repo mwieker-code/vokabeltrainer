@@ -283,6 +283,28 @@ ok(DS.phase==='bonus'&&DS.teams[0].punkte===vorher&&/Only Team Red can answer/.t
 druck(0,K_.A);ok(DS.phase==='ergebnis','Bonusfrage: das Siegerteam antwortet mit seinem Controller');
 anzahl=0;tick();S.padQuelle(()=>[]);
 
+/* An ein Regal herantreten, nur dort greifen, in die Gangmitte zurueckkehren. */
+{
+ const K=L.kundschaft(welt,1,L.zufall(21)),q=K.leute[0];
+ K.leute=[q];
+ const ziel=K.B.knoten.findIndex(n=>n.i===2&&n.j===1);
+ const n=K.B.knoten[ziel];
+ Object.assign(q,{ziel,x:n.x,z:n.z,warte:0,tempo:1});
+ L.kundschaftSchritt(welt,K,.05,[],()=>.1);
+ ok(q.fach&&!q.greift,'erst zum Regal gehen');
+ let griff=false;
+ for(let i=0;i<180&&q.fach;i++){
+  L.kundschaftSchritt(welt,K,.05,[],()=>.1);
+  if(q.greift){
+   assert.ok(!q.geht&&Math.abs(q.x-q.fach.x)<.011&&welt.byId[q.fach.ware]);
+   griff=true;
+  }
+ }
+ ok(griff&&!q.fach&&!q.greift&&Math.abs(q.x-n.x)<.011,'am Fach greifen und wieder im Gang stehen');
+ Object.assign(q,{ziel,x:n.x,z:n.z,warte:0});
+ for(let i=0;i<4;i++)L.kundschaftSchritt(welt,K,.05,[{x:n.x+.64,z:n.z}],()=>.1);
+ ok(!q.greift&&!q.fach,'bei versperrtem Weg den Griff auslassen');
+}
 /* ---------- Kundschaft, Einrichtung, Musik ---------- */
 {const K=L.kundschaft(welt,6,L.zufall(5)),r=L.zufall(6),spieler=[{x:5,z:22.3}];let inWand=0,zuNah=0;const felder=new Set();
  for(let i=0;i<8000;i++){L.kundschaftSchritt(welt,K,0.05,spieler,r);

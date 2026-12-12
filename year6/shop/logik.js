@@ -162,6 +162,34 @@ function kundschaftSchritt(welt,K,dt,spieler,rnd){
    /* "geht" nach der echten Geschwindigkeit (das Kind bleibt dicht dran, der Abstand
       sagt darum nichts); kurz nachlaufen lassen, damit die Beine nicht flackern */
    q.nachlauf=geht?0.25:Math.max(0,(q.nachlauf||0)-dt);q.geht=geht||q.nachlauf>0;q.yaw=l.yaw;q.greift=false;continue;}
+  // Vom Gang zum Fach und wieder zurueck. Bei versperrtem Weg
+  // den Griff auslassen und im Gang weiterlaufen.
+  if(q.fach){
+   const f=q.fach;
+   if(f.schritt==='nehmen'){
+    q.warte-=dt;q.geht=false;
+    if(q.warte<=0){q.greift=false;f.schritt='zurueck';}
+    continue;
+   }
+   const hin=f.schritt==='hin',dx=(hin?f.x:f.mitte)-q.x;
+   if(Math.abs(dx)<.01){
+    q.geht=false;
+    if(hin){f.schritt='nehmen';q.greift=true;q.warte=q.griffStart;}
+    else q.fach=null;
+    continue;
+   }
+   const s=Math.min(Math.abs(dx),q.tempo*dt),nx=q.x+Math.sign(dx)*s;
+   const freiX=frei(welt,nx,q.z,.23)&&[...K.leute,...spieler].every(o=>!o||o===q||
+    Math.hypot(nx-o.x,q.z-o.z)>.63||Math.abs(nx-o.x)>Math.abs(q.x-o.x));
+   if(!freiX){
+    q.geht=false;
+    if(hin)f.schritt='zurueck';
+    else q.fach=null;
+   }else{
+    q.x=nx;q.phase+=s*4.2*(hin?1:-1);q.geht=true;
+   }
+   continue;
+  }
   if(q.warte>0){q.warte-=dt;q.geht=false;if(q.warte<=0)q.greift=false;continue;}
   const z=K.B.knoten[q.ziel],dx=z.x-q.x,dz=z.z-q.z,d=Math.hypot(dx,dz);
   if(d<0.05){
@@ -171,7 +199,18 @@ function kundschaftSchritt(welt,K,dt,spieler,rnd){
    q.greift=false;
    if(rnd()<0.35){q.warte=2+rnd()*3;
     /* im Gang: zum Regal drehen und etwas herausnehmen */
-    if(z.j===1&&z.i>0){q.yaw=rnd()<0.5?Math.PI/2:-Math.PI/2;q.greift=!q.wagen;q.griffStart=q.warte;}}
+    if(z.j===1&&z.i>0){q.yaw=rnd()<0.5?Math.PI/2:-Math.PI/2;if(!q.wagen){
+      const sign=Math.sign(q.yaw);
+      const seite=welt.SEITEN.find(s=>s.achse==='z'&&s.nx===-sign&&
+       sign*(s.x1-q.x)>0&&Math.abs((sign>0?s.x1:s.x2)-q.x)<2.2);
+      if(seite&&seite.art!=='insel'&&seite.art!=='tiefkuehl'){
+       const abstand=q.look===2||q.look===4?.425:.57;
+       const handZ=q.z-sign*.22;
+       const ware=welt.plaetze.find(p=>p.seite===seite&&handZ>=p.a&&handZ<p.b);
+       q.fach={ware:ware?.id,mitte:q.x,x:(sign>0?seite.x1:seite.x2)-sign*abstand,schritt:'hin'};
+       q.griffStart=1.6+q.warte*.19;q.warte=0;
+      }
+     }}}
    continue;
   }
   const s=Math.min(d,q.tempo*dt),nx=q.x+dx/d*s,nz=q.z+dz/d*s;

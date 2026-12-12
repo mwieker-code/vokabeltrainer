@@ -59,7 +59,9 @@ function einstellungenLaden(){
 /* ---------------- Start ---------------- */
 function zeige(id){for(const s of ['menu','stage','over'])if($(s))$(s).hidden=s!==id;document.body.classList.toggle('im-spiel',id==='stage');}
 function start(modus,rnd){
+ const grafik=G.schoen;
  einstellungen();
+ if(R&&grafik!==G.schoen){R.weg();R=null;}
  G.vel={v:0,s:0};G.fov=FOV;G.fov2=FOV;G.sprint=0;G.zuletzt=[];
  G.split=false;G.p2=null;G.hover2=null;G.sperre=[0,0];document.body.classList.remove('split');
  /* Shuffle day: bei jedem Spiel eine neue Anordnung */
