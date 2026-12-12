@@ -16,12 +16,12 @@ main.stadt{max-width:760px;margin:0 auto;padding:12px 16px 28px}
 #menu>header a{color:var(--nacht);background:var(--gelb);text-decoration:none;font-weight:700;padding:8px 16px;border-radius:999px;font-size:15px}
 #menu>header span,#over>header span{font:600 11px/1 "JetBrains Mono",ui-monospace,Menlo,monospace;letter-spacing:.14em;color:var(--hell)}
 .held{position:relative;border-radius:26px;overflow:hidden;box-shadow:0 18px 40px rgba(0,0,0,.35);background:#5FA8D8}
-.held canvas{display:block;width:100%;height:auto;aspect-ratio:960/420}
-.held-text{padding:16px 20px 20px;background:var(--papier);color:var(--ink)}
-.marke{margin:0;font-weight:800;color:var(--rot);letter-spacing:.02em;font-size:15px;text-transform:uppercase}
-h1{font-size:clamp(34px,7vw,50px);line-height:1;letter-spacing:-.03em;margin:4px 0 8px}
+.held img{display:block;width:100%;height:auto;aspect-ratio:960/420}
+.held-text{padding:16px 20px 20px;background:linear-gradient(115deg,#08172e,#172e51);color:white;border-top:4px solid var(--gelb)}
+.marke{margin:0;font-weight:800;color:var(--gelb);letter-spacing:.16em;font-size:15px;text-transform:uppercase}
+h1{font-style:italic;font-weight:900;text-transform:uppercase;font-size:clamp(34px,7vw,54px);line-height:1;letter-spacing:-.03em;margin:4px 0 8px}
 h1[tabindex="-1"]:focus{outline:none}
-.lead{margin:0;color:#3C4A54;font-size:17px}
+.lead{margin:0;color:#e3efff;font-size:17px}
 h2{font-size:22px;margin:26px 0 10px;letter-spacing:-.01em}
 .modi{display:grid;gap:10px;grid-template-columns:1fr}
 @media (min-width:620px){.modi{grid-template-columns:1fr 1fr}}
@@ -177,3 +177,44 @@ body.profi .karte{padding-right:16px}
 #vorschauHinweis{position:absolute;right:14px;bottom:max(16px,env(safe-area-inset-bottom));z-index:7;border:0;border-radius:999px;padding:12px 20px;background:var(--gelb);color:var(--nacht);font-weight:800;font-size:18px;box-shadow:0 6px 18px rgba(0,0,0,.3)}
 #vorschauHinweis small{font-weight:600;font-size:13px}
 .p-spalte li.nein i{color:#fff}
+
+/* Cockpit */
+.halb{box-shadow:inset 0 -12vh 14vh -10vh #09172d80}
+.karte:not(.wende){background:#101f36f5;color:#fff;border-left-width:5px}
+.karte:not(.wende) .k-team{color:#ffda80}
+.karte{border-radius:14px}
+.k-text{font-size:clamp(19px,2.25vw,27px)}
+.tacho{position:absolute;right:14px;bottom:max(14px,env(safe-area-inset-bottom));background:#0b192eef;
+ color:#ced9ee;font:800 13px/1 Inter,sans-serif;padding:9px 16px 14px;border-radius:12px;overflow:hidden;
+ box-shadow:0 4px 14px #06183245;pointer-events:none}
+.tacho b{font:italic 900 34px/1 Inter,sans-serif;color:white;letter-spacing:-.05em;font-variant-numeric:tabular-nums}
+.tacho::after{content:"";position:absolute;inset:auto 0 0;height:6px;transform:scaleX(var(--speed,0));transform-origin:left;background:linear-gradient(90deg,#ffdc57,#ff672e)}
+.tacho.boost::after{background:#50eaff}
+.tacho.boost b{color:#80eeff}
+.frei-modus .tacho{right:auto;left:14px}
+body.beruehrung .tacho{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 96px)}
+body.beruehrung.tafel .tacho{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 124px)}
+.status span{background:#0b192eef}
+.status .s-turbo.leer{opacity:.85}
+@media(max-width:980px){
+ body.split .tacho{display:none}
+ body.split .status{gap:3px}
+ body.split .status span{font-size:15px;padding:5px}
+ body.split .k-nav{display:none}
+ body.split .karte{padding-left:9px}
+}
+@media(max-width:620px),(max-height:490px){
+ .tacho{padding:6px 9px 10px;font-size:11px}
+ .tacho b{font-size:22px}
+ .status{gap:4px;left:6px}
+ .status span{font-size:15px;padding:6px}
+ .k-nav{display:none}
+ .karte{padding-left:10px}
+ #mini{width:136px;height:auto}
+ #freiOrt{font-size:13px;max-width:180px}
+}
+@media(prefers-reduced-motion:reduce){.tempo.an,.karte.neu{animation:none}.tempo.an{opacity:.25}}
+@media(max-width:620px){
+ .frei-hud{top:72px;bottom:auto}
+ body.beruehrung .touch button{width:min(16vw,62px)}
+}

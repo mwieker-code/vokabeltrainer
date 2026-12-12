@@ -3,7 +3,7 @@
    window.StadtMusik:
      start() / stop()     Renn-Musik (flotter Synth-Pop, eigene Komposition)
      leise(ja)            Musik gedaempft (Pause, Ergebnis)
-     motor(i,tempo,gas)   Motorgeraeusch von Kart i (0/1); motorAus()
+     motor(i,tempo,gas,boost,split)   Motorgeraeusch von Kart i (0/1); motorAus()
      sfx(name)            piep, los, richtig, falsch, boost, stoss, ziel,
                           klick, hupe, wende
      setze(an), wecken(), blockiert
@@ -16,15 +16,19 @@ const KEY='vt6:stadt:musik';
 let an=(()=>{try{return localStorage.getItem(KEY)!=='aus';}catch(e){return true;}})();
 const AC=window.AudioContext||window.webkitAudioContext;
 let ac=null,master=null,bus=null,fx=null,noise=null,timer=null,step=0,next=0,laeuft=false;
-const BPM=138;
+let sprachMix=null,spricht=false;
+const BPM=132;
 const hz=n=>440*Math.pow(2,(n-69)/12);
 function bereit(){
  if(!AC)return false;
  if(!ac){
   try{ac=new AC();}catch(e){return false;}
-  master=ac.createGain();master.gain.value=0.17;master.connect(ac.destination);
+  master=ac.createGain();master.gain.value=0.17;const mix=ac.createGain();
+  mix.connect(ac.destination);master.connect(mix);
   bus=ac.createGain();bus.gain.value=1;bus.connect(master);
-  fx=ac.createGain();fx.gain.value=0.5;fx.connect(ac.destination);
+  fx=ac.createGain();fx.gain.value=0.5;fx.connect(mix);
+  // Sprache kommt vom System. Bei Ansagen beide Spielbusse absenken.
+  sprachMix=mix;
   const len=ac.sampleRate;noise=ac.createBuffer(1,len,ac.sampleRate);
   const d=noise.getChannelData(0);for(let i=0;i<len;i++)d[i]=Math.random()*2-1;
  }
@@ -64,9 +68,13 @@ function plane(s,t){
  /* Schlagzeug */
  if(i%4===0)kick(t,0.38);
  if(i===4||i===12)rauschen(t,0.14,'bandpass',1800,0.22);
- if(i%2===1)rauschen(t,0.04,'highpass',8000,0.06);
+ if(i%2===1)rauschen(t+0.009,i===15?0.12:0.045,'highpass',7400,0.048);
+ if(i===2||i===10||i===13)for(const n of akk.slice(0,3)){
+  ton(hz(root+12+n),t,d*2.8,'triangle',0.052);
+  ton(hz(root+12+n)*1.004,t+0.018,d*3,'sine',0.024);
+ }
 }
-function takt(){if(!laeuft||!ac)return;while(next<ac.currentTime+0.12){plane(step,next);next+=60/BPM/4;step++;}}
+function takt(){if(!laeuft||!ac)return;if(next<ac.currentTime-0.2)next=ac.currentTime+0.01;while(next<ac.currentTime+0.12){plane(step,next);next+=60/BPM/4;step++;}}
 function start(){
  if(!an||!bereit()||laeuft)return;
  laeuft=true;step=0;next=ac.currentTime+0.08;
@@ -83,18 +91,47 @@ function leise(ja){if(!ac)return;const t=ac.currentTime;master.gain.cancelSchedu
 /* ---------------- Motoren ---------------- */
 function toene(){try{const p=JSON.parse(localStorage.getItem('vt:feedback:v1'));return !p||p.sound!==false;}catch(e){return true;}}
 const MOTOR=[null,null];
-function motor(i,tempo,gas){
- if(!toene()||!bereit())return;
+function motor(i,tempo,gas,boost,split){
+ if(!bereit())return;
+ const t=ac.currentTime;
+ if(i===0){
+  const aktiv=!!window.speechSynthesis?.speaking;
+  if(aktiv!==spricht){
+   spricht=aktiv;
+   sprachMix.gain.setTargetAtTime(aktiv?0.29:1,t,aktiv?0.045:0.24);
+  }
+ }
+ if(!toene()){if(MOTOR[i]||REIFEN[i])motorAus();return;}
  let m=MOTOR[i];
- if(!m){m=MOTOR[i]={};m.g=ac.createGain();m.g.gain.value=0;m.f=ac.createBiquadFilter();m.f.type='lowpass';m.f.frequency.value=500;
-  m.o1=ac.createOscillator();m.o1.type='sawtooth';m.o2=ac.createOscillator();m.o2.type='square';
-  const g2=ac.createGain();g2.gain.value=0.5;m.o1.connect(m.f);m.o2.connect(g2);g2.connect(m.f);m.f.connect(m.g);
-  if(ac.createStereoPanner){const p=ac.createStereoPanner();p.pan.value=i?0.35:-0.35;m.g.connect(p);p.connect(fx);}else m.g.connect(fx);
-  m.o1.start();m.o2.start();}
- const t=ac.currentTime,v=Math.abs(tempo||0),f=48+v*5.2+(gas||0)*10;
- m.o1.frequency.setTargetAtTime(f,t,0.06);m.o2.frequency.setTargetAtTime(f*0.5,t,0.06);
- m.f.frequency.setTargetAtTime(350+v*45+(gas||0)*300,t,0.08);
- m.g.gain.setTargetAtTime(0.05+(gas||0)*0.05+Math.min(0.05,v*0.003),t,0.08);
+ if(!m){
+  m=MOTOR[i]={};
+  m.g=ac.createGain();m.g.gain.value=0;
+  m.f=ac.createBiquadFilter();m.f.type='lowpass';m.f.Q.value=0.7;
+  // Ungleich starke Zuendimpulse, dazu ein leiser mechanischer Oberton.
+  m.o1=ac.createOscillator();
+  m.o1.setPeriodicWave(ac.createPeriodicWave(new Float32Array(10),
+   new Float32Array([0,0.62,1,0.24,0.42,0.13,0.22,0.09,0.12,0.06])));
+  m.o2=ac.createOscillator();m.o2.type='triangle';
+  const g2=ac.createGain();g2.gain.value=0.17;
+  m.o1.connect(m.f);m.o2.connect(g2);g2.connect(m.f);m.f.connect(m.g);
+  const out=split&&ac.createStereoPanner?ac.createStereoPanner():fx;
+  if(out!==fx){out.pan.value=i?0.52:-0.52;out.connect(fx);}
+  m.g.connect(out);
+  // Fahrtwind und Rollgeraeusch
+  m.wind=ac.createBufferSource();m.wind.buffer=noise;m.wind.loop=true;
+  m.filter=ac.createBiquadFilter();m.filter.type='bandpass';m.filter.Q.value=0.62;
+  m.pegel=ac.createGain();m.pegel.gain.value=0;
+  m.wind.connect(m.filter);m.filter.connect(m.pegel);m.pegel.connect(out);
+  m.wind.start(t,i*0.43);m.o1.start(t);m.o2.start(t);
+ }
+ const v=Math.abs(tempo||0),last=boost?1:gas||0;
+ const f=32+v*3.65+last*10+i*1.6+Math.sin(t*21)*0.85;
+ m.o1.frequency.setTargetAtTime(f,t,0.075);
+ m.o2.frequency.setTargetAtTime(f*3.014,t,0.09);
+ m.f.frequency.setTargetAtTime(195+v*21+last*360,t,0.07);
+ m.g.gain.setTargetAtTime((0.058+last*0.073+v*0.0016)*(split?0.7:1),t,0.06);
+ m.filter.frequency.setTargetAtTime(180+v*27,t,0.12);
+ m.pegel.gain.setTargetAtTime(Math.min(1,v/23)**2*(split?0.125:0.18),t,0.1);
 }
 /* Reifenquietschen beim Driften (0..1) */
 const REIFEN=[null,null];
@@ -106,7 +143,7 @@ function reifen(i,staerke){
  const t=ac.currentTime;r.g.gain.setTargetAtTime(staerke?0.09*staerke:0,t,0.05);r.f.frequency.setTargetAtTime(2100+staerke*500,t,0.1);
 }
 function motorAus(){for(let i=0;i<2;i++){const r=REIFEN[i];if(r){try{r.g.gain.setTargetAtTime(0,ac.currentTime,0.05);r.s.stop(ac.currentTime+0.3);}catch(e){}REIFEN[i]=null;}}
- for(let i=0;i<2;i++){const m=MOTOR[i];if(!m)continue;try{const t=ac.currentTime;m.g.gain.setTargetAtTime(0,t,0.05);m.o1.stop(t+0.4);m.o2.stop(t+0.4);}catch(e){}MOTOR[i]=null;}}
+ for(let i=0;i<2;i++){const m=MOTOR[i];if(!m)continue;try{const t=ac.currentTime;m.g.gain.setTargetAtTime(0,t,0.05);m.pegel.gain.setTargetAtTime(0,t,0.05);m.wind.stop(t+0.4);m.o1.stop(t+0.4);m.o2.stop(t+0.4);}catch(e){}MOTOR[i]=null;}}
 
 /* ---------------- Geraeusche ---------------- */
 function piep(t,f1,f2,dauer,typ,laut){const o=ac.createOscillator(),g=ac.createGain();o.type=typ;o.frequency.setValueAtTime(f1,t);o.frequency.exponentialRampToValueAtTime(f2,t+dauer*0.85);
@@ -120,8 +157,8 @@ const GERAEUSCH={
  richtig:t=>{piep(t,hz(84),hz(84),0.12,'triangle',0.16);piep(t+0.1,hz(88),hz(88),0.12,'triangle',0.16);piep(t+0.2,hz(91),hz(91),0.25,'triangle',0.16);},
  falsch:t=>{piep(t,220,200,0.18,'sawtooth',0.12);piep(t+0.2,180,160,0.3,'sawtooth',0.12);},
  wende:t=>{piep(t,500,700,0.12,'triangle',0.12);},
- boost:t=>{zisch(t,300,3500,0.7,0.35);piep(t,200,900,0.6,'sawtooth',0.06);},
- stoss:t=>{piep(t,120,50,0.18,'sine',0.5);zisch(t,800,200,0.15,0.25);},
+ boost:t=>{zisch(t,250,4600,0.52,0.33);piep(t,95,48,0.36,'sine',0.32);piep(t,360,1140,0.84,'triangle',0.07);zisch(t+0.16,2700,420,1.42,0.17);},
+ stoss:t=>{piep(t,120,50,0.18,'sine',0.5);zisch(t,1800,190,0.22,0.38);piep(t+0.04,205,83,0.18,'triangle',0.18);zisch(t+0.1,3100,600,0.16,0.12);},
  klick:t=>piep(t,1400,1500,0.035,'triangle',0.12),
  landung:t=>{piep(t,140,60,0.16,'sine',0.35);zisch(t,600,200,0.12,0.12);},
  erinnerung:t=>{piep(t,hz(79),hz(79),0.1,'sine',0.14);piep(t+0.11,hz(84),hz(84),0.16,'sine',0.14);},

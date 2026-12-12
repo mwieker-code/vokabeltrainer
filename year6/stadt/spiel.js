@@ -61,7 +61,9 @@ function bestwerte(){
 function zeige(id){for(const s of ['menu','stage','over'])if($(s))$(s).hidden=s!==id;document.body.classList.toggle('im-spiel',id==='stage');}
 function start(modus,opt){
  opt=opt||{};
+ const bisher=G.einst.schoen;
  G.einst=einstellungen();G.modus=modus;
+ if(bisher!==G.einst.schoen)weltNeu=true;
  const neueStadt=!opt.gleich&&(G.einst.mischen||!welt);
  if(neueStadt||opt.seed){seed=opt.seed||(G.einst.mischen?Math.floor(Math.random()*1e6)+1:1);welt=L.bauen(DAT,{seed});weltNeu=true;}
  const n=modus==='frei'?1:Math.min(2,G.einst.spieler);
@@ -124,6 +126,12 @@ function melde(s,text,art,ms){
 }
 function statusAnzeige(){
  for(const s of G.spieler){const h=$('halb'+s.i);if(!h)continue;
+  const tacho=h.querySelector('.tacho'),kmh=Math.round(Math.abs(s.kart.v)*3.6);
+  if(tacho.dataset.v!==String(kmh)){
+   tacho.dataset.v=kmh;tacho.firstElementChild.textContent=kmh;
+   tacho.style.setProperty('--speed',Math.min(1,kmh/(L.VBOOST*3.6)));
+  }
+  tacho.classList.toggle('boost',s.kart.boost>0);
   const z=s.zeit!=null?s.zeit:Math.max(0,G.renn);
   h.querySelector('.s-zeit').textContent=L.zeitText(z);
   if(s.nav)h.querySelector('.s-fehler').textContent='✗ '+s.nav.fehler;
@@ -340,11 +348,11 @@ function kamera(s,dt){
  if(s.zeit!=null){const a=c.yaw+Math.PI+(G.t-s.zielT)*0.8,r=6.5;return {cam:[k.x+Math.sin(a)*r,3.2,k.z-Math.cos(a)*r],ziel:[k.x,1.0,k.z],fov:62};}
  let ziel=k.h;if(k.v<-1)ziel=k.h;   // rueckwaerts: Kamera bleibt hinten
  c.yaw+=L.winkel(ziel-c.yaw)*Math.min(1,dt*(3.5+Math.abs(k.v)*0.18));
- const dist=6.2+Math.max(0,k.v)*0.07,fx=Math.sin(c.yaw),fz=-Math.cos(c.yaw);
+ const dist=5.25+Math.max(0,k.v)*0.045,fx=Math.sin(c.yaw),fz=-Math.cos(c.yaw);
  let d=dist;for(let t=1;t<=dist;t+=0.5){if(!L.frei(welt,k.x-fx*t,k.z-fz*t,0.4)){d=Math.max(1.6,t-0.6);break;}}
- const fov=68+Math.max(0,k.v)*0.55+(k.boost>0?8:0);c.fov+=(fov-c.fov)*Math.min(1,dt*3);
+ const fov=64+Math.max(0,k.v)*0.5+(k.boost>0?8:0);c.fov+=(fov-c.fov)*Math.min(1,dt*3);
  s.wackeln=Math.max(0,(s.wackeln||0)-dt*2.2);const w=s.wackeln,r=()=>(Math.random()-0.5)*w;
- const normal={cam:[k.x-fx*d+r(),2.3+d*0.12+(k.y||0)*0.6+r(),k.z-fz*d+r()],ziel:[k.x+fx*5,1.1+(k.y||0)*0.5,k.z+fz*5],fov:c.fov};
+ const normal={cam:[k.x-fx*d+r(),1.98+d*0.12+(k.y||0)*0.6+r(),k.z-fz*d+r()],ziel:[k.x+fx*5,1.28+(k.y||0)*0.5,k.z+fz*5],fov:c.fov};
  if(G.vorschau&&G.strecke){/* Vorschau: vom Ziel zurueck zum Start */
   const V=G.vorschau,f=Math.min(1,V.t/Math.max(0.01,V.dauer)),e=f<0.35?0:(f-0.35)/0.65,sm=e*e*(3-2*e);
   const Z=G.strecke.ziel,lot=welt.lots[Z.lot],lx=(lot.x1+lot.x2)/2,lz=(lot.z1+lot.z2)/2;
@@ -377,8 +385,11 @@ function update(dt,eing){
   const vorher=s.kart.ladung;
   /* in kleinen Schritten rechnen: genaue Kollision auch bei schneller Fahrt */
   const n=Math.max(1,Math.ceil(dt/0.017));
+  let stoss=0,landung=false;
   for(let j=0;j<n;j++){L.fahren(welt,s.kart,j?Object.assign({},inp,{boost:false}):inp,dt/n,karts);
+   stoss=Math.max(stoss,s.kart.stoss);landung||=s.kart.landung;
    if(s.nav&&G.laeuft&&s.zeit==null)navEreignisse(s,L.navSchritt(welt,s.nav,s.kart,dt/n));}
+  s.kart.stoss=stoss;s.kart.landung=landung;
   if(s.kart.ladung<vorher){sfx('boost');melde(s,'⚡ Turbo!','info',900);}
   if(s.kart.stoss>4&&G.t>s.stossUhr){sfx('stoss');s.stossUhr=G.t+0.4;s.wackeln=Math.min(0.55,s.kart.stoss*0.035);
    try{if(R&&R.partikel){const fx=Math.sin(s.kart.h),fz=-Math.cos(s.kart.h);R.partikel('funken',s.kart.x+fx*1.3,0.5,s.kart.z+fz*1.3,16);}}catch(e){}
@@ -387,7 +398,8 @@ function update(dt,eing){
   if(s.pfeil&&G.t>s.pfeilBis)s.pfeil=null;
   if(s.kart.landung)sfx('landung');
   erinnern(s);
-  musik('motor',s.i,s.kart.v,inp.gas);
+  s.kart.bremst=inp.bremse>0.1;
+  musik('motor',s.i,s.kart.v,inp.gas,s.kart.boost>0,G.spieler.length>1);
   musik('reifen',s.i,s.kart.rutscht?Math.min(1,Math.abs(s.kart.drift)*3):0);
   const hb=$('halb'+s.i);if(hb){const tl=hb.querySelector('.tempo');if(tl)tl.classList.toggle('an',s.kart.boost>0);}
  }
@@ -429,7 +441,7 @@ function schleife(){
   try{update(dt);}catch(e){console.error(e);}
   if(R){const views=G.spieler.map(s=>kamera(s,dt));
    const pfeil=(G.spieler.find(s=>s.pfeil)||{}).pfeil||null;
-   try{R.frame({t:G.t,karts:G.spieler.map(s=>s.kart),views,countdown:G.countdown==null?null:G.countdown-0.2,pfeil});}catch(e){console.error(e);}}
+   try{R.frame({t:G.t,laeuft:G.laeuft,karts:G.spieler.map(s=>s.kart),views,countdown:G.countdown==null?null:G.countdown-0.2,pfeil});}catch(e){console.error(e);}}
  }
  requestAnimationFrame(schleife);
 }
