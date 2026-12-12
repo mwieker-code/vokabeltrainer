@@ -142,6 +142,19 @@ function zisch(t,f1,f2,dauer,laut,q){
 /* Glocke: Grundton mit unharmonischen Obertoenen */
 function glocke(t,f,laut,dauer){[1,2.76,5.4].forEach((m,i)=>piep(t,f*m,f*m*0.998,dauer*(1-i*0.25),'sine',laut*(i?0.3:1)));}
 const GERAEUSCH={
+ step:(t,side)=>{
+  const f=(side?126:111)+Math.random()*9;
+  piep(t,f,61,.112,'sine',.085);zisch(t+.018,1250,440,.116,.039,.65);
+  zisch(t+.079,2400,860,.066,.016,.8);
+ },
+ wheels:(t,n)=>{
+  zisch(t,490,325,.33,.029,.85);
+  for(let i=0;i<2;i++){
+   const hit=t+.045+i*.094;
+   piep(hit,Math.max(180,360-n*2),145,.062,'triangle',.022);
+   zisch(hit,2700,1440,.056,.022,2);
+  }
+ },
  /* Scanner an der Kasse */
  piep:t=>piep(t,2350,2350,0.09,'square',0.06),
  scan:(t,n)=>{for(let i=0;i<Math.min(n||1,12);i++)piep(t+i*0.22,2350,2350,0.08,'square',0.055);},
@@ -150,6 +163,8 @@ const GERAEUSCH={
  /* Muenze auf der Theke */
  muenze:t=>{glocke(t,3200+Math.random()*600,0.08,0.25);glocke(t+0.05,2600,0.05,0.2);},
  /* Ware in den Korb */
+ bag:t=>{for(let i=0;i<5;i++)zisch(t+i*.045,4600-i*410,1200,.09,.13,1.3);},
+ tin:t=>{glocke(t,865,.09,.22);glocke(t+.075,1120,.06,.12);piep(t,180,80,.11,'sine',.26);},
  korb:t=>{piep(t,260,120,0.12,'sine',0.35);zisch(t,1800,700,0.12,0.12,0.8);},
  /* Automatische Schiebetuer */
  tuer:t=>{zisch(t,300,900,0.55,0.12,0.6);zisch(t+0.25,900,400,0.5,0.08,0.6);},

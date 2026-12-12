@@ -12,6 +12,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const G={modus:null,zustand:'menu',p:{x:welt.START.x,z:welt.START.z,yaw:welt.START.yaw,pitch:0},korb:{},liste:null,auftrag:null,
  profi:false,tafel:false,lang:false,name:'',t:0,schritt:0,hover:null,ware:null,kasse:null,duell:null,ergebnis:null,gelaufen:0};
+const motion=window.matchMedia?.('(prefers-reduced-motion: reduce)');
 const eingabe={keys:new Set(),stick:{x:0,y:0},look:{x:0,y:0},pad:new Set()};
 const ton=k=>{try{window.LearningFeedback&&window.LearningFeedback.tone(k);}catch(e){}};
 /* Musik und Geraeusche (musik.js); ohne Web Audio tut das nichts */
@@ -36,10 +37,11 @@ function einstellungen(){
  const wert=n=>{const e=document.querySelector('input[name="'+n+'"]:checked');return e?e.value:'';};
  G.lang=wert('laenge')==='lang';G.profi=wert('schild')==='profi';
  G.tafel=!!($('tafel')&&$('tafel').checked);
+ G.studio=$('quality').value==='studio';G.selfScan=$('selfScan').checked;
  G.schoen=!$('schoen')||$('schoen').checked;
  G.mischen=!!($('mischen')&&$('mischen').checked);
  G.name=($('name')&&$('name').value.trim())||'';
- const d=laden();d.einst={mischen:G.mischen,duellArt:$('duellArt')?$('duellArt').value:'finden',schoen:G.schoen,lang:G.lang,profi:G.profi,tafel:G.tafel,name:G.name,
+ const d=laden();d.einst={mischen:G.mischen,duellArt:$('duellArt')?$('duellArt').value:'finden',schoen:G.schoen,studio:G.studio,selfScan:G.selfScan,lang:G.lang,profi:G.profi,tafel:G.tafel,name:G.name,
   team1:$('team1')?$('team1').value:'',team2:$('team2')?$('team2').value:'',runden:$('runden')?$('runden').value:'4',frist:$('frist')?$('frist').value:'90',duellHoeren:!!($('duellHoeren')&&$('duellHoeren').checked),duellSplit:!!($('duellSplit')&&$('duellSplit').checked)};
  sichern(d);
 }
@@ -59,12 +61,15 @@ function einstellungenLaden(){
 /* ---------------- Start ---------------- */
 function zeige(id){for(const s of ['menu','stage','over'])if($(s))$(s).hidden=s!==id;document.body.classList.toggle('im-spiel',id==='stage');}
 function start(modus,rnd){
+ const grafik=G.schoen,studio=G.studio;
  einstellungen();
+ if(R&&(grafik!==G.schoen||studio!==G.studio)){R.weg();R=null;}
  G.vel={v:0,s:0};G.fov=FOV;G.fov2=FOV;G.sprint=0;G.zuletzt=[];
  G.split=false;G.p2=null;G.hover2=null;G.sperre=[0,0];document.body.classList.remove('split');
  /* Shuffle day: bei jedem Spiel eine neue Anordnung */
  const neu=G.mischen?L.bauen(DAT,{mischen:1+Math.floor((rnd||Math.random)()*2147483000)}):(welt.gemischt?L.bauen(DAT):welt);
  if(neu!==welt){welt=neu;plan=null;if(R){try{R.weg();}catch(e){}R=null;}}
+ G.target=null;G.path=[];G.schritt=0;G.fertigGemeldet=false;G.bob=0;
  G.modus=modus;G.korb={};G.liste=null;G.auftrag=null;G.kasse=null;G.duell=null;G.ergebnis=null;G.ware=null;G.hover=null;G.gelaufen=0;G.t=0;
  Object.assign(G.p,{x:welt.START.x,z:welt.START.z,yaw:welt.START.yaw,pitch:0});
  G.leute=L.kundschaft(welt,G.schoen?6:3,rnd);
@@ -99,6 +104,7 @@ function zettel(){
  const box=$('zettel');if(!box)return;
  box.hidden=G.modus==='frei'||(G.modus==='duell'&&!(preisDuell()&&!G.split));
  $('duell').hidden=G.modus!=='duell';
+ $('progress').hidden=!G.liste;
  if(box.hidden)return;
  const ul=$('zListe'),bud=$('zBudget');
  $('woerter').innerHTML=DAT.WOERTER.map(([e,d])=>'<dt lang="en">'+esc(e)+'</dt><dd>'+esc(d)+'</dd>').join('');
@@ -106,22 +112,29 @@ function zettel(){
  if(G.mission){ul.innerHTML='';bud.hidden=true;return missionZettel();}
  if(G.liste){
   const st=L.listeStand(welt,G.liste,G.korb),hoeren=G.modus==='hoeren';
+  const done=st.zeilen.filter(z=>z.ok).length;
+  $('progress').textContent=done+' / '+st.zeilen.length;
+  box.style.setProperty('--done',100*done/st.zeilen.length+'%');
+  if(st.alleDa)G.target='checkout';
+  else if(G.target==='checkout'||st.zeilen.some(z=>z.id===G.target&&z.ok))G.target=null;
   $('zTitel').textContent=hoeren?'Listen and shop':'Shopping list';
-  $('zInfo').textContent=hoeren?'Tap 🔊 to hear a line.':'Find everything in the shop and put it in your basket.';
+  $('zInfo').textContent=hoeren?'Tap 🔊 to hear a line.':'Tap ? for directions.';
   ul.innerHTML=st.zeilen.map((z,k)=>{
    const offen=!hoeren||z.ok;
    return '<li class="'+(z.ok?'ok':z.zuviel?'zuviel':'')+'">'
     +'<span class="haken" aria-hidden="true">'+(z.ok?'✓':z.zuviel?'!':'')+'</span>'
     +(offen?'<span class="txt">'+esc(z.text)+'</span>':'<button class="hoer" data-hoer="'+k+'">🔊 Item '+(k+1)+'</button>')
     +(z.zuviel?'<small>too many in your basket</small>':'')
-    +(!hoeren&&!z.ok?'<button class="wo" data-wo="'+z.id+'" aria-label="Where is it?">?</button>':'')
+    +(!hoeren&&!z.ok?'<button class="wo" data-wo="'+z.id+'" aria-pressed="'+(G.target===z.id)+'" aria-label="Where is it?">?</button>':'')
     +'</li>';}).join('')
    +st.extra.map(e=>'<li class="extra"><span class="haken" aria-hidden="true">✗</span><span class="txt">'+esc(L.menge(welt.byId[e.id],e.n))+'</span><small>not on your list</small></li>').join('');
   bud.hidden=true;
+  if(st.alleDa)$('zInfo').textContent='Follow the arrows to checkout 1.';
   if(st.alleDa&&!G.fertigGemeldet&&G.zustand==='laden'){G.fertigGemeldet=true;meldung(st.extra.length?'You\'ve got everything – but there is something in your basket that isn\'t on your list.':'You\'ve got everything! Go to checkout 1 and pay. 🛒',4000);ton('ok');}
   if(!st.alleDa)G.fertigGemeldet=false;
  }else if(G.auftrag){
   const st=L.budgetStand(welt,G.auftrag,G.korb);
+  G.target=G.modus==='budget'&&st.gruppen.every(g=>g.ok)?'checkout':null;
   $('zTitel').textContent=G.auftrag.titel;
   $('zInfo').innerHTML='You\'ve got <b>'+L.betrag(G.auftrag.budget)+'</b>. Buy:';
   ul.innerHTML=st.gruppen.map(g=>'<li class="'+(g.ok?'ok':'')+'"><span class="haken" aria-hidden="true">'+(g.ok?'✓':'')+'</span><span class="txt">'+esc(g.en)
@@ -176,6 +189,7 @@ function zeichneWare(){
     +'<div class="w-knoepfe">'+(name?'<button id="wHoer" class="klein">🔊</button>':'')+'<button id="wNehmen" class="primaer">Put in basket · '+L.preis(w.p*a.anz)+'</button></div>'
     +(imKorb?'<p class="w-info">Already in your basket: '+imKorb+'</p>':''));
  box.hidden=false;
+ R?.preview(box.querySelector('.w-bild'),a.id);
  $('wZu').onclick=schliesseWare;
  if($('wDe'))$('wDe').onclick=()=>{a.de=true;zeichneWare();};
  if($('wHoer'))$('wHoer').onclick=()=>sprich(w.en);
@@ -186,23 +200,11 @@ function zeichneWare(){
 function schliesseWare(){G.ware=null;if($('ware'))$('ware').hidden=true;}
 function nehmen(id,anz){
  if(G.zustand!=='laden'&&!(preisDuell()&&G.duell.phase==='suche'&&!G.split))return false;
- G.korb[id]=(G.korb[id]||0)+(anz||1);sfx('korb');
- G.zuletzt=(G.zuletzt||[]).filter(x=>x!==id).concat(id);flieg(welt.byId[id].emo,anz||1);
+ G.korb[id]=(G.korb[id]||0)+(anz||1);sfx(['dose','konserve','flachdose'].includes(welt.byId[id].form)?'tin':['tuete','sack'].includes(welt.byId[id].form)?'bag':'korb');
+ G.zuletzt=(G.zuletzt||[]).filter(x=>x!==id).concat(id);
  schliesseWare();korbKnopf(true);zettel();
- meldung('🧺 '+L.gross(L.menge(welt.byId[id],anz||1))+' – in your basket.');
+ if(!G.fertigGemeldet)meldung(L.gross(L.menge(welt.byId[id],anz||1))+' – in your basket.',1550);
  return true;
-}
-/* Die Ware fliegt sichtbar von der Bildmitte in den Korb oben rechts */
-function flieg(emo,n){
- const k=$('korbKnopf'),st=$('stage');if(!k||!st||k.hidden)return;
- const ziel=k.getBoundingClientRect(),start={x:innerWidth/2,y:innerHeight/2};
- for(let i=0;i<Math.min(3,n);i++){
-  const e=document.createElement('span');e.className='flug';e.textContent=emo;e.setAttribute('aria-hidden','true');st.append(e);
-  const dx=ziel.left+ziel.width*0.25-start.x,dy=ziel.top+ziel.height/2-start.y;
-  e.style.left=start.x+'px';e.style.top=start.y+'px';
-  if(e.animate){const a=e.animate([{transform:'translate(-50%,-50%) scale(1.6)',opacity:1},{transform:'translate(calc(-50% + '+dx*0.5+'px),calc(-50% + '+(dy*0.5-90)+'px)) scale(1.3)',opacity:1,offset:0.45},{transform:'translate(calc(-50% + '+dx+'px),calc(-50% + '+dy+'px)) scale(0.5)',opacity:0.2}],{duration:650,delay:i*110,easing:'ease-in',fill:'forwards'});a.onfinish=()=>e.remove();}
-  else e.remove();
- }
 }
 function korbKnopf(hupf){
  const k=$('korbKnopf');if(!k)return;
@@ -221,6 +223,7 @@ function zeigeKorb(){
    :'<p class="k-leer">Your basket is empty. Tap something on a shelf.</p>')
   +'<p class="k-tipp">You pay at checkout 1, at the front next to the entrance.</p>';
  box.hidden=false;
+ if(R)box.querySelectorAll('.k-emo').forEach((el,i)=>R.preview(el,z[i][0],false));
  $('kZu').onclick=()=>{box.hidden=true;};
  box.querySelectorAll('[data-weg]').forEach(b=>b.onclick=()=>{weglegen(b.dataset.weg);zeigeKorb();});
 }
@@ -242,7 +245,27 @@ function kasseOeffnen(trotzdem){
  const geld=DAT.GELD.slice();while(geld.reduce((a,b)=>a+b,0)<summe)geld.unshift(2000);
  G.kasse={geld,schritte:L.kassenSchritte(welt,summe),i:0,richtig:0,anzahl:0,summe,auswahl:[],gezahlt:0,wechsel:0,antwort:null};
  G.zustand='kasse';schliesseWare();if($('korb'))$('korb').hidden=true;
- musik('leise',true);sfx('scan',L.korbAnzahl(G.korb));
+ musik('leise',true);
+ const K=G.kasse;
+ K.items=Object.entries(G.korb).flatMap(([id,n])=>Array(n).fill(id));K.scan=K.items[0];
+ if(G.selfScan&&box){
+  K.pending=true;
+  box.innerHTML='<div class="k-karte"><h2>Self-checkout</h2><p id="scanCount" aria-live="polite"></p><div class="w-bild" id="scanItem"></div><button class="primaer" id="scanOne">Scan item</button> <button class="zweit" id="scanAll">Scan all</button></div>';
+  box.hidden=false;
+  let index=0,subtotal=0;
+  const next=()=>{
+   K.scan=K.items[index];
+   $('scanCount').textContent=(index+1)+' / '+K.items.length+' · '+L.preis(subtotal);
+   $('scanItem').textContent=welt.byId[K.scan].emo;R?.preview($('scanItem'),K.scan);
+  };
+  const scan=all=>{
+   const n=all?K.items.length-index:1;sfx('scan',n);
+   for(let j=0;j<n;j++)subtotal+=welt.byId[K.items[index++]].p;
+   if(index<K.items.length)next();else{K.pending=false;kasseSchritt();}
+  };
+  $('scanOne').onclick=()=>scan(false);$('scanAll').onclick=()=>scan(true);next();return true;
+ }
+ if(motion?.matches)sfx('scan',1);
  kasseSchritt();
  return true;
 }
@@ -255,7 +278,7 @@ function kasseSchritt(){
  const sagt=s.art==='frage'?(K.antwort||'…'):s.sagt;
  if(!box)return;
  box.innerHTML='<div class="k-buehne">'
-  +(K.i===0?'<div class="k-band" aria-hidden="true"><div class="k-band-lauf"></div>'+bon.zeilen.slice(0,10).map((z,k)=>'<span style="--i:'+k+'">'+welt.byId[z.id].emo+'</span>').join('')+'<i class="k-scanner"></i></div>':'')
+  +(K.i===0&&!G.selfScan&&!motion?.matches?'<div class="k-band" aria-hidden="true"><div class="k-band-lauf"></div>'+K.items.slice(0,10).map((id,k)=>'<span style="--i:'+k+'">'+welt.byId[id].emo+'</span>').join('')+'<i class="k-scanner"></i></div>':'')
   +'<div class="k-display" aria-label="Till display"><div class="k-posten">'+bon.zeilen.map((z,k)=>'<div style="--i:'+k+'"><span>'+(z.n>1?z.n+'× ':'')+esc(z.name)+'</span><span>'+L.betrag(z.summe)+'</span></div>').join('')+'</div>'
   +'<div class="k-total"><span>TOTAL</span><b>'+L.betrag(K.summe)+'</b></div></div>'
   +'<div class="k-person"><div class="avatar" aria-hidden="true"><i class="haar"></i><i class="gesicht"></i><i class="koerper"></i></div><span class="k-schild">'+KASSIERERIN+'</span></div>'
@@ -263,6 +286,15 @@ function kasseSchritt(){
   +'</div><div class="k-aufgabe" id="kAufgabe"></div>'
   +'<p class="k-fort">Checkout · step '+(K.i+1)+' of '+K.schritte.length+'</p>';
  box.hidden=false;
+ box.querySelectorAll('.k-band span').forEach((el,i)=>{
+  if(R)R.preview(el,K.items[i],false);
+  el.onanimationend=e=>{
+   if(e.animationName!=='aufsBand'||G.kasse!==K||K.i||G.zustand!=='kasse')return;
+   K.scan=K.items[i];sfx('piep');
+   const beam=box.querySelector('.k-scanner');
+   beam?.animate?.([{opacity:1},{opacity:.4}],{duration:170});
+  };
+ });
  if($('kHoer'))$('kHoer').onclick=()=>sprich(sagt);
  if(sagt&&sagt!=='…')sprich(sagt);
  const auf=$('kAufgabe');
@@ -273,7 +305,7 @@ function kasseSchritt(){
  auf.querySelectorAll('[data-opt]').forEach(b=>b.onclick=()=>antworte(s.optionen[+b.dataset.opt]));
 }
 function antworte(text){
- const K=G.kasse;if(!K)return false;const s=K.schritte[K.i];if(!s||s.beantwortet)return false;
+ const K=G.kasse;if(!K||K.pending)return false;const s=K.schritte[K.i];if(!s||s.beantwortet)return false;
  s.beantwortet=true;const ok=text===s.richtig;K.anzahl++;if(ok)K.richtig++;
  ton(ok?'ok':'no');
  const auf=$('kAufgabe');
@@ -786,7 +818,7 @@ function splitNehmen(i){
  const p=i?G.p2:G.p,h=L.blickTreffer(welt,p,GREIF);
  if(!h){halbMeldung(i,'Look straight at a product and go closer.');return false;}
  const id=h.platz.id;
- if(D.typ==='preis'){if(D.fertig[i])return false;const k=D.koerbe[i];k[id]=(k[id]||0)+1;D.stapel[i].push(id);sfx('korb');
+ if(D.typ==='preis'){if(D.fertig[i])return false;const k=D.koerbe[i];k[id]=(k[id]||0)+1;D.stapel[i].push(id);sfx(['dose','konserve','flachdose'].includes(welt.byId[id].form)?'tin':['tuete','sack'].includes(welt.byId[id].form)?'bag':'korb');
   halbMeldung(i,'+ '+welt.byId[id].schild+' · '+L.preis(welt.byId[id].p));duellAnzeige();return true;}
  if(passt(D,id)){D.aktiv=i;return duellWahl(id);}
  G.sperre[i]=uhr()+3;sfx('falsch');halbMeldung(i,'✗ That\'s '+welt.byId[id].en+'. Wait 3 seconds!');
@@ -851,7 +883,20 @@ function update(dt,inp){
    if(jetzt>=G.sperre[1]&&G.p2)padLaufen(G.p2,PAD.stand[1],dt);
   }else s+=padLaufen(p,padSumme(PAD.stand),dt);
  }
+ const before=Math.floor(G.schritt/.68);
  G.gelaufen+=s;G.schritt+=s;
+ const quiet=motion?.matches;
+ G.bob+=(Math.min(1,s/Math.max(.001,dt*2.7))-G.bob)*Math.min(1,dt*9);
+ if(quiet)G.bob=0;
+ if(Math.floor(G.schritt/.68)!==before&&!G.split&&!window.speechSynthesis?.speaking){
+  sfx('step',before%2);
+  if(before%3===0&&G.zustand==='laden'&&!G.duell)sfx('wheels',L.korbAnzahl(G.korb));
+ }
+ const prev=G.path[0];
+ if(!G.target||G.target==='checkout'&&L.inKassenZone(welt,p))G.path=[];
+ else if(G.target!==G.pathTarget||!prev||Math.hypot(prev.x-p.x,prev.z-p.z)>.48){
+  G.path=L.route(welt,p,G.target);G.pathTarget=G.target;
+ }
  const h=L.blickTreffer(welt,p,GREIF);G.hover=h?h.platz:null;
  if(G.split&&G.p2){const h2=L.blickTreffer(welt,G.p2,GREIF);G.hover2=h2?h2.platz:null;}
 }
@@ -889,6 +934,14 @@ function zeichneKarte(cv,gross){
  const sk=Math.min(Wc/welt.W,Hc/welt.D),ox=(Wc-welt.W*sk)/2,oy=(Hc-welt.D*sk)/2;
  g.fillStyle='#1D2A33';g.fillRect(0,0,Wc,Hc);
  g.drawImage(P.c,ox,oy,welt.W*sk,welt.D*sk);
+ if(G.path?.length){
+  g.save();g.beginPath();g.lineJoin=g.lineCap='round';
+  for(const a of G.path)g.lineTo(ox+a.x*sk,oy+a.z*sk);
+  g.lineWidth=gross?8:4;g.strokeStyle='#fff';g.stroke();
+  g.lineWidth=gross?5:2;g.strokeStyle='#007963';g.stroke();
+  const b=G.path[G.path.length-1];g.beginPath();g.arc(ox+b.x*sk,oy+b.z*sk,gross?7:4,0,7);
+  g.fillStyle='#ffcb42';g.fill();g.stroke();g.restore();
+ }
  if(G.ware||G.hover){const pl=welt.plaetze.find(p=>p.id===(G.ware?G.ware.id:G.hover.id));if(pl){g.strokeStyle='#FFC845';g.lineWidth=gross?4:2;g.strokeRect(ox+pl.x1*sk,oy+pl.z1*sk,(pl.x2-pl.x1)*sk,(pl.z2-pl.z1)*sk);}}
  const figuren=G.split&&G.p2?[[G.p,'#E9573F'],[G.p2,'#1F78B4']]:[[G.p,'#E9573F']];
  for(const [p,farbe] of figuren){g.save();g.translate(ox+p.x*sk,oy+p.z*sk);g.rotate(p.yaw);
@@ -901,12 +954,26 @@ let R=null,laeuft=false,zuletzt=0;
 const beruehrung=typeof window!=='undefined'&&('ontouchstart' in window||(navigator.maxTouchPoints||0)>0);
 function starte3d(){
  if(R||!window.ShopRender)return;
- try{R=window.ShopRender.init($('welt'),welt,{mobil:beruehrung,profi:G.profi,schoen:G.schoen});const l=$('laden');if(l)l.hidden=true;}
+ try{R=window.ShopRender.init($('welt'),welt,{mobil:beruehrung,studio:G.studio,profi:G.profi,schoen:G.schoen});const l=$('laden');if(l)l.hidden=true;}
  catch(e){const l=$('laden');if(l){l.hidden=false;l.textContent='Sorry, 3D does not work on this device.';}return;}
  if(!laeuft&&typeof requestAnimationFrame==='function'){laeuft=true;zuletzt=performance.now();requestAnimationFrame(schleife);}
 }
 window.addEventListener('shoprender',()=>{if(G.zustand!=='menu')starte3d();});
+function direction(){
+ const el=$('direction'),path=G.path;
+ el.hidden=G.zustand!=='laden'||!path?.length||!!G.ware||!!G.frage||!$('korb').hidden;
+ if(el.hidden)return;
+ const a=path.find((p,i)=>i>0&&Math.hypot(p.x-G.p.x,p.z-G.p.z)>.55);
+ const shelf=welt.plaetze.find(p=>p.id===G.target);
+ const goal=a||(shelf&&{x:(shelf.x1+shelf.x2)/2,z:(shelf.z1+shelf.z2)/2});
+ if(!goal){el.hidden=true;return;}
+ const angle=Math.atan2(goal.x-G.p.x,G.p.z-goal.z)-G.p.yaw;
+ el.firstElementChild.style.transform='rotate('+angle+'rad)';
+ const label=shelf?DAT.ORTE[shelf.ort].en:'Checkout 1';
+ if(el.lastElementChild.textContent!==label)el.lastElementChild.textContent=label;
+}
 function hinweis(){
+ direction();
  if(G.split){[G.hover,G.hover2].forEach((hv,i)=>{const e=$(i?'hinweis2':'hinweis');if(!e)return;const an=!!hv&&G.duell&&G.duell.phase==='suche';e.hidden=!an;if(!an)return;
   const txt=(preisDuell()&&!G.profi?welt.byId[hv.id].schild+' · ':'')+L.preis(welt.byId[hv.id].p);if(e.dataset.t!==txt){e.dataset.t=txt;e.innerHTML='<span lang="en">'+esc(txt)+'</span><small>✕ / A = take</small>';}});return;}
  const h=$('hinweis');if(!h)return;
@@ -927,7 +994,7 @@ function schleife(jetzt){
   const fb=$('fragen');if(fb){const an=!G.frage&&!G.ware&&fragenErlaubt()&&L.nahBeiPersonal(welt,G.p);fb.hidden=!an;const t='💬 Talk to '+PERSONAL_NAME+(PAD.stand.length?' (✕ / A)':'');if(an&&fb.textContent!==t)fb.textContent=t;}
   const leute=G.leute?G.leute.leute:[];
   if(R&&G.split&&G.p2)R.frame({t:G.t,leute,views:[{x:G.p.x,z:G.p.z,yaw:G.p.yaw,pitch:G.p.pitch,hover:G.hover,fov:G.fov},{x:G.p2.x,z:G.p2.z,yaw:G.p2.yaw,pitch:G.p2.pitch,hover:G.hover2,fov:G.fov2}]});
-  else if(R)R.frame({leute,fov:G.fov,kasse:G.zustand==='kasse',x:G.p.x,z:G.p.z,yaw:G.p.yaw,pitch:G.p.pitch,t:G.t,bob:Math.sin(G.schritt*5.2)*(0.03+0.02*(G.sprint||0)),hover:G.ware?welt.plaetze.find(p=>p.id===G.ware.id):G.hover});
+  else if(R)R.frame({leute,path:G.zustand==='laden'?G.path:null,help:!!G.frage,cart:G.korb,showCart:G.zustand==='laden'&&!G.ware&&['liste','hoeren','budget','rezept'].includes(G.modus),scan:G.kasse?.scan,fov:G.fov,kasse:G.zustand==='kasse',x:G.p.x,z:G.p.z,yaw:G.p.yaw,pitch:G.p.pitch,t:G.t,bob:G.bob*Math.sin(G.schritt*9.24)*(.014+.009*(G.sprint||0)),hover:G.ware?welt.plaetze.find(p=>p.id===G.ware.id):G.hover});
   zeichneKarte($('karte'));
   if(!$('grosskarte').hidden)zeichneKarte($('grosskarte').querySelector('canvas'),true);
  }
@@ -1010,7 +1077,11 @@ function binden(){
  $('woerterKnopf').onclick=()=>{const w=$('woerter');w.hidden=!w.hidden;$('woerterKnopf').setAttribute('aria-expanded',String(!w.hidden));};
  $('falten').onclick=()=>{const b=$('zettel');b.classList.toggle('zu');const zu=b.classList.contains('zu');$('falten').textContent=zu?'▾':'▴';$('falten').setAttribute('aria-label',zu?'Open the list':'Close the list');};
  $('zListe').addEventListener('click',e=>{const h=e.target.closest('[data-hoer]');if(h){const z=G.liste[+h.dataset.hoer];if(z)sprich(z.text,0.8);}
-  const w=e.target.closest('[data-wo]');if(w)meldung(L.gross(welt.byId[w.dataset.wo].en)+' – '+L.wo(welt,w.dataset.wo),4200);});
+  const w=e.target.closest('[data-wo]');if(w){
+   G.target=G.target===w.dataset.wo?null:w.dataset.wo;
+   $('zListe').querySelectorAll('[data-wo]').forEach(b=>b.setAttribute('aria-pressed',String(G.target===b.dataset.wo)));
+   meldung(G.target?L.gross(welt.byId[G.target].en)+' – '+L.wo(welt,G.target):'Directions off',3000);
+  }});
  $('korbKnopf').onclick=()=>{if($('korb').hidden)zeigeKorb();else $('korb').hidden=true;};
  $('zurKasse').onclick=()=>kasseOeffnen();
  if($('fragen'))$('fragen').onclick=fragenOeffnen;
@@ -1020,7 +1091,11 @@ function binden(){
  document.querySelectorAll('[data-modus]').forEach(b=>b.onclick=()=>start(b.dataset.modus));
  if($('heldBild')&&window.ShopBild)try{window.ShopBild($('heldBild'));}catch(e){}
 }
-einstellungenLaden();binden();menu();musikKnopf();
+einstellungenLaden();
+$('quality').value=!$('schoen').checked?'light':laden().einst?.studio===false?'normal':'studio';
+$('quality').onchange=()=>{$('schoen').checked=$('quality').value!=='light';};
+$('selfScan').checked=!!laden().einst?.selfScan;
+binden();menu();musikKnopf();
 /* Die gemeinsame Leiste "Toene / Animationen" (assets/feedback.js) hier englisch beschriften */
 /* Ton freischalten: jede echte Eingabe weckt ihn auf */
 for(const art of ['pointerdown','touchend','keydown','click'])addEventListener(art,()=>musik('wecken'),{capture:true,passive:true});

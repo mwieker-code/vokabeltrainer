@@ -283,6 +283,28 @@ ok(DS.phase==='bonus'&&DS.teams[0].punkte===vorher&&/Only Team Red can answer/.t
 druck(0,K_.A);ok(DS.phase==='ergebnis','Bonusfrage: das Siegerteam antwortet mit seinem Controller');
 anzahl=0;tick();S.padQuelle(()=>[]);
 
+/* An ein Regal herantreten, nur dort greifen, in die Gangmitte zurueckkehren. */
+{
+ const K=L.kundschaft(welt,1,L.zufall(21)),q=K.leute[0];
+ K.leute=[q];
+ const ziel=K.B.knoten.findIndex(n=>n.i===2&&n.j===1);
+ const n=K.B.knoten[ziel];
+ Object.assign(q,{ziel,x:n.x,z:n.z,warte:0,tempo:1});
+ L.kundschaftSchritt(welt,K,.05,[],()=>.1);
+ ok(q.fach&&!q.greift,'erst zum Regal gehen');
+ let griff=false;
+ for(let i=0;i<180&&q.fach;i++){
+  L.kundschaftSchritt(welt,K,.05,[],()=>.1);
+  if(q.greift){
+   assert.ok(!q.geht&&Math.abs(q.x-q.fach.x)<.011&&welt.byId[q.fach.ware]);
+   griff=true;
+  }
+ }
+ ok(griff&&!q.fach&&!q.greift&&Math.abs(q.x-n.x)<.011,'am Fach greifen und wieder im Gang stehen');
+ Object.assign(q,{ziel,x:n.x,z:n.z,warte:0});
+ for(let i=0;i<4;i++)L.kundschaftSchritt(welt,K,.05,[{x:n.x+.64,z:n.z}],()=>.1);
+ ok(!q.greift&&!q.fach,'bei versperrtem Weg den Griff auslassen');
+}
 /* ---------- Kundschaft, Einrichtung, Musik ---------- */
 {const K=L.kundschaft(welt,6,L.zufall(5)),r=L.zufall(6),spieler=[{x:5,z:22.3}];let inWand=0,zuNah=0;const felder=new Set();
  for(let i=0;i<8000;i++){L.kundschaftSchritt(welt,K,0.05,spieler,r);
@@ -399,6 +421,42 @@ ok(DAT.WAREN.find(x=>x.id==='milk').form==='milch','Milch als Flasche mit Griff'
  druck(0,K_.X);ok(D.fertig[0]&&D.phase==='suche','Team 1 ist fertig, Team 2 sucht weiter');
  druck(1,K_.X);ok(D.phase==='ergebnis'&&D.teams[0].punkte>D.teams[1].punkte&&/wins this round/.test(d.getElementById('ansage').textContent),'beide fertig: Wertung, Team 1 gewinnt die Runde');
  S.menu();d.getElementById('duellArt').value='finden';d.getElementById('duellSplit').checked=false;S.padQuelle(()=>[]);}
+
+/* Selbstbedienung: jede Einheit genau einmal, danach das gewohnte Gespraech. */
+{
+ const choice=d.getElementById('quality'),self=d.getElementById('selfScan');
+ for(const level of ['light','normal','studio']){
+  choice.value=level;choice.onchange();self.checked=true;S.start('liste',L.zufall(9));
+  ok(G.studio===(level==='studio')&&G.schoen===(level!=='light'),'Grafikstufe '+level);
+  S.nehmen('apple',2);S.nehmen('milk',1);
+  ok(S.kasseOeffnen(true)&&G.kasse.pending,'Waren am Scanner');
+  d.getElementById('scanOne').click();
+  ok(d.getElementById('scanCount').textContent.startsWith('2 / 3'),'zweite Einheit');
+  d.getElementById('scanOne').click();
+  ok(G.kasse.scan==='milk','Milch als letzte Ware');
+  d.getElementById(level==='normal'?'scanOne':'scanAll').click();
+  ok(!G.kasse.pending&&G.kasse.i===0&&d.getElementById('kSagt')&&G.kasse.summe===L.korbSumme(welt,G.korb),'Gespraech und Gesamtpreis');
+  S.menu();
+ }
+}
+/* Wegweiser: kein Segment darf Regale oder Kassen schneiden. */
+for(const seed of [0,5,11]){
+ const shop=L.bauen(DAT,{mischen:seed}),random=L.zufall(seed+1),reachable=L.erreichbar(shop);
+ for(const id of [...shop.waren.map(w=>w.id),'checkout']){
+  let start=shop.START;
+  if(seed)do{start={x:random()*shop.W,z:random()*shop.D};}
+   while(!L.frei(shop,start.x,start.z)||!reachable(start.x,start.z));
+  const path=L.route(shop,start,id);
+  const target=path.at(-1),shelf=shop.plaetze.find(p=>p.id===id);
+  ok(target&&(shelf?shelf.vorne.includes(target):L.inKassenZone(shop,target)),id+' Ziel vor dem Regal oder an der Kasse');
+  ok(path.every((b,i)=>{
+   if(!i)return true;
+   const a=path[i-1],n=Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)/.01);
+   for(let j=1;j<=n;j++)if(!L.frei(shop,a.x+(b.x-a.x)*j/n,a.z+(b.z-a.z)*j/n))return false;
+   return true;
+  }),id+' freier Weg bei Anordnung '+seed);
+ }
+}
 
 /* Spieleseite */
 const hub=fs.readFileSync(path.join(root,'year6/games/index.html'),'utf8');

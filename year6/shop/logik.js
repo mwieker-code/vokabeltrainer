@@ -16,7 +16,7 @@ const ZAHL=['zero','one','two','three','four','five','six'];
 const GONDEL=[9.5,14.5,19.5,24.5], GT=0.6, GZ1=4, GZ2=15, GH=1.95;
 const SEITEN=[
  {ort:'obst',       achse:'z', a:3,  b:15, x1:0,      x2:1.3,    nx:1,  nz:0, h:1.25, art:'kisten'},
- {ort:'gemuese',    achse:'z', a:5,  b:13, x1:4,      x2:6.2,    nx:1,  nz:0, h:0.95, art:'insel'},
+ {ort:'gemuese',    achse:'z', a:5,  b:13, x1:4,      x2:6.2,    nx:1,  nz:0, h:1.12, art:'insel'},
  {ort:'baeckerei',  achse:'z', a:GZ1,b:GZ2,x1:GONDEL[0]-GT,x2:GONDEL[0],nx:-1,nz:0,h:GH,art:'holz',gang:1},
  {ort:'getraenke',  achse:'z', a:GZ1,b:GZ2,x1:GONDEL[0],x2:GONDEL[0]+GT,nx:1,nz:0,h:GH,art:'regal',gang:2},
  {ort:'fruehstueck',achse:'z', a:GZ1,b:GZ2,x1:GONDEL[1]-GT,x2:GONDEL[1],nx:-1,nz:0,h:GH,art:'regal',gang:2},
@@ -146,6 +146,8 @@ function kundschaft(welt,anzahl,rnd){
  if(anzahl>0)out.push({nr:anzahl,look:6,folgt:leit,x:out[leit].x,z:out[leit].z+0.7,yaw:0,geht:false,phase:0});
  /* eine Person steht fest am Blumenstand */
  out.push({nr:anzahl+1,look:7,x:26.05,z:20.5,yaw:Math.PI/2,fest:true,geht:false,phase:0});
+ // Two customers at the busy till. Leave checkout 1 clear for the player.
+ if(anzahl>=6)for(let i=0;i<2;i++)out.push({nr:out.length,look:8+i,queue:i+1,x:17.92,z:19.92-i*1.19,yaw:i?Math.PI:1.57,fest:true,geht:false,phase:0});
  return {B,leute:out};
 }
 function kundschaftSchritt(welt,K,dt,spieler,rnd){
@@ -162,6 +164,34 @@ function kundschaftSchritt(welt,K,dt,spieler,rnd){
    /* "geht" nach der echten Geschwindigkeit (das Kind bleibt dicht dran, der Abstand
       sagt darum nichts); kurz nachlaufen lassen, damit die Beine nicht flackern */
    q.nachlauf=geht?0.25:Math.max(0,(q.nachlauf||0)-dt);q.geht=geht||q.nachlauf>0;q.yaw=l.yaw;q.greift=false;continue;}
+  // Vom Gang zum Fach und wieder zurueck. Bei versperrtem Weg
+  // den Griff auslassen und im Gang weiterlaufen.
+  if(q.fach){
+   const f=q.fach;
+   if(f.schritt==='nehmen'){
+    q.warte-=dt;q.geht=false;
+    if(q.warte<=0){q.picked=f.ware;q.greift=false;f.schritt='zurueck';}
+    continue;
+   }
+   const hin=f.schritt==='hin',dx=(hin?f.x:f.mitte)-q.x;
+   if(Math.abs(dx)<.01){
+    q.geht=false;
+    if(hin){f.schritt='nehmen';q.greift=true;q.warte=q.griffStart;}
+    else q.fach=null;
+    continue;
+   }
+   const s=Math.min(Math.abs(dx),q.tempo*dt),nx=q.x+Math.sign(dx)*s;
+   const freiX=frei(welt,nx,q.z,.23)&&[...K.leute,...spieler].every(o=>!o||o===q||
+    Math.hypot(nx-o.x,q.z-o.z)>.63||Math.abs(nx-o.x)>Math.abs(q.x-o.x));
+   if(!freiX){
+    q.geht=false;
+    if(hin)f.schritt='zurueck';
+    else q.fach=null;
+   }else{
+    q.x=nx;q.phase+=s*4.2*(hin?1:-1);q.geht=true;
+   }
+   continue;
+  }
   if(q.warte>0){q.warte-=dt;q.geht=false;if(q.warte<=0)q.greift=false;continue;}
   const z=K.B.knoten[q.ziel],dx=z.x-q.x,dz=z.z-q.z,d=Math.hypot(dx,dz);
   if(d<0.05){
@@ -171,7 +201,18 @@ function kundschaftSchritt(welt,K,dt,spieler,rnd){
    q.greift=false;
    if(rnd()<0.35){q.warte=2+rnd()*3;
     /* im Gang: zum Regal drehen und etwas herausnehmen */
-    if(z.j===1&&z.i>0){q.yaw=rnd()<0.5?Math.PI/2:-Math.PI/2;q.greift=!q.wagen;q.griffStart=q.warte;}}
+    if(z.j===1&&z.i>0){q.yaw=rnd()<0.5?Math.PI/2:-Math.PI/2;if(!q.wagen){
+      const sign=Math.sign(q.yaw);
+      const seite=welt.SEITEN.find(s=>s.achse==='z'&&s.nx===-sign&&
+       sign*(s.x1-q.x)>0&&Math.abs((sign>0?s.x1:s.x2)-q.x)<2.2);
+      if(seite&&seite.art!=='insel'&&seite.art!=='tiefkuehl'){
+       const abstand=q.look===2||q.look===4?.425:.57;
+       const handZ=q.z-sign*.22;
+       const ware=welt.plaetze.find(p=>p.seite===seite&&handZ>=p.a&&handZ<p.b);
+       q.fach={ware:ware?.id,mitte:q.x,x:(sign>0?seite.x1:seite.x2)-sign*abstand,schritt:'hin'};
+       q.griffStart=1.6+q.warte*.19;q.warte=0;
+      }
+     }}}
    continue;
   }
   const s=Math.min(d,q.tempo*dt),nx=q.x+dx/d*s,nz=q.z+dz/d*s;
@@ -428,7 +469,63 @@ function erreichbar(welt,schritt){
  return (x,z)=>{const [i,j]=zelle(x,z);return i>=0&&j>=0&&i<cw&&j<ch&&!!seen[j*cw+i];};
 }
 
-window.ShopLogik={bauen,frei,bewegen,inKassenZone,richtung,strahl,strahlBox,treffer,blickTreffer,
+// Plan through walkable cells, then remove bends only along clear sightlines.
+// Customers move, so the route uses fixed fixtures only.
+const walkable=new WeakMap();
+function route(welt,p,id){
+ const goals=id==='checkout'?[{x:13.2,z:19.2}]:welt.plaetze.find(pl=>pl.id===id)?.vorne;
+ if(!goals)return [];
+ const step=.2,cols=Math.ceil(welt.W/step),size=cols*Math.ceil(welt.D/step);
+ const point=i=>({x:(i%cols+.5)*step,z:(Math.floor(i/cols)+.5)*step});
+ let grid=walkable.get(welt);
+ if(!grid){
+  grid=new Uint8Array(size);
+  for(let i=0;i<size;i++){const a=point(i);grid[i]=frei(welt,a.x,a.z,welt.R+.012);}
+  walkable.set(welt,grid);
+ }
+ // Test the whole segment against expanded fixtures. Sampling alone
+ // can miss the corner of a shelf on a diagonal.
+ function clear(a,b){
+  const origin=[a.x,0,a.z],dir=[b.x-a.x,0,b.z-a.z],r=welt.R-1e-7;
+  for(const h of welt.hin){
+   const t=strahlBox(origin,dir,{x1:h.x1-r,x2:h.x2+r,y1:-1,y2:1,z1:h.z1-r,z2:h.z2+r});
+   if(t!==null&&t<=1)return false;
+  }
+  return true;
+ }
+ function nearest(a){
+  let best=-1,min=Infinity;
+  for(let z=Math.floor(a.z/step)-4;z<=Math.floor(a.z/step)+4;z++)
+   for(let x=Math.floor(a.x/step)-4;x<=Math.floor(a.x/step)+4;x++){
+    const i=z*cols+x;if(!grid[i])continue;
+    const b=point(i),d=Math.hypot(a.x-b.x,a.z-b.z);
+    if(d<min&&clear(a,b)){best=i;min=d;}
+   }
+  return best;
+ }
+ const start=nearest(p),targets=goals.map(nearest),queue=[start];
+ if(start<0)return [];
+ const prev=new Int32Array(size).fill(-1);prev[start]=start;
+ for(let k=0;k<queue.length;k++){
+  const i=queue[k];
+  if(targets.includes(i)){
+   const raw=[goals[targets.indexOf(i)]];
+   for(let j=i;j!==start;j=prev[j])raw.push(point(j));
+   raw.push(point(start));
+   const path=[{x:p.x,z:p.z}];
+   for(let j=raw.length-1;j>=0;){
+    const from=path[path.length-1];
+    let next=0;while(next<j&&!clear(from,raw[next]))next++;
+    path.push(raw[next]);j=next-1;
+   }
+   return path;
+  }
+  for(const j of [i+1,i-1,i+cols,i-cols])if(grid[j]&&prev[j]<0){prev[j]=i;queue.push(j);}
+ }
+ return [];
+}
+
+window.ShopLogik={route,bauen,frei,bewegen,inKassenZone,richtung,strahl,strahlBox,treffer,blickTreffer,
  betrag,preis,gross,menge,zufall,mischen,liste,korbAnzahl,korbSumme,listeStand,budgetStand,minimum,vergleiche,
  wechselOptionen,bezahlt,kassenSchritte,duellAufgaben,duellPunkte,wuensche,preisWertung,seiteVon,wo,ORTFARBE,bon,sterne,erreichbar,AUGE,ZAHL,
  bahnen,kundschaft,kundschaftSchritt,frageFormen,nahBeiPersonal,wagenPunkt,bereich,istPlural,nachbarn,nachbarText,lageSatz,kundenFrage,lageOptionen,raetsel,rezeptStand};
