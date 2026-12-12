@@ -91,7 +91,7 @@ function leise(ja){if(!ac)return;const t=ac.currentTime;master.gain.cancelSchedu
 /* ---------------- Motoren ---------------- */
 function toene(){try{const p=JSON.parse(localStorage.getItem('vt:feedback:v1'));return !p||p.sound!==false;}catch(e){return true;}}
 const MOTOR=[null,null];
-function motor(i,tempo,gas,boost,split){
+function motor(i,tempo,gas,boost,split,vorbei=0){
  if(!bereit())return;
  const t=ac.currentTime;
  if(i===0){
@@ -122,6 +122,13 @@ function motor(i,tempo,gas,boost,split){
   m.filter=ac.createBiquadFilter();m.filter.type='bandpass';m.filter.Q.value=0.62;
   m.pegel=ac.createGain();m.pegel.gain.value=0;
   m.wind.connect(m.filter);m.filter.connect(m.pegel);m.pegel.connect(out);
+  // Vorbeifahrt an geparkten Autos. Gefiltertes Rauschen im selben Audiobus.
+  m.pass=ac.createBiquadFilter();m.pass.type='bandpass';m.pass.Q.value=1.4;
+  m.passGain=ac.createGain();m.passGain.gain.value=0;
+  m.wind.connect(m.pass);m.pass.connect(m.passGain);
+  if(!split&&ac.createStereoPanner){
+   m.pan=ac.createStereoPanner();m.passGain.connect(m.pan);m.pan.connect(out);
+  }else m.passGain.connect(out);
   m.wind.start(t,i*0.43);m.o1.start(t);m.o2.start(t);
  }
  const v=Math.abs(tempo||0),last=boost?1:gas||0;
@@ -130,6 +137,10 @@ function motor(i,tempo,gas,boost,split){
  m.o2.frequency.setTargetAtTime(f*3.014,t,0.09);
  m.f.frequency.setTargetAtTime(195+v*21+last*360,t,0.07);
  m.g.gain.setTargetAtTime((0.058+last*0.073+v*0.0016)*(split?0.7:1),t,0.06);
+ const naehe=Math.abs(vorbei);
+ if(m.pan)m.pan.pan.setTargetAtTime(Math.sign(vorbei)*0.82,t,0.055);
+ m.pass.frequency.setTargetAtTime(370+naehe*720,t,0.08);
+ m.passGain.gain.setTargetAtTime(naehe*Math.min(1,v/18)*0.22,t,0.06);
  m.filter.frequency.setTargetAtTime(180+v*27,t,0.12);
  m.pegel.gain.setTargetAtTime(Math.min(1,v/23)**2*(split?0.125:0.18),t,0.1);
 }
@@ -143,7 +154,7 @@ function reifen(i,staerke){
  const t=ac.currentTime;r.g.gain.setTargetAtTime(staerke?0.09*staerke:0,t,0.05);r.f.frequency.setTargetAtTime(2100+staerke*500,t,0.1);
 }
 function motorAus(){for(let i=0;i<2;i++){const r=REIFEN[i];if(r){try{r.g.gain.setTargetAtTime(0,ac.currentTime,0.05);r.s.stop(ac.currentTime+0.3);}catch(e){}REIFEN[i]=null;}}
- for(let i=0;i<2;i++){const m=MOTOR[i];if(!m)continue;try{const t=ac.currentTime;m.g.gain.setTargetAtTime(0,t,0.05);m.pegel.gain.setTargetAtTime(0,t,0.05);m.wind.stop(t+0.4);m.o1.stop(t+0.4);m.o2.stop(t+0.4);}catch(e){}MOTOR[i]=null;}}
+ for(let i=0;i<2;i++){const m=MOTOR[i];if(!m)continue;try{const t=ac.currentTime;m.g.gain.setTargetAtTime(0,t,0.05);m.pegel.gain.setTargetAtTime(0,t,0.05);m.passGain.gain.setTargetAtTime(0,t,0.05);m.wind.stop(t+0.4);m.o1.stop(t+0.4);m.o2.stop(t+0.4);}catch(e){}MOTOR[i]=null;}}
 
 /* ---------------- Geraeusche ---------------- */
 function piep(t,f1,f2,dauer,typ,laut){const o=ac.createOscillator(),g=ac.createGain();o.type=typ;o.frequency.setValueAtTime(f1,t);o.frequency.exponentialRampToValueAtTime(f2,t+dauer*0.85);
