@@ -36,7 +36,7 @@ function sprich(text,i,vorne){
 /* ---------------- Einstellungen ---------------- */
 const wert=n=>{const e=document.querySelector('input[name="'+n+'"]:checked');return e?e.value:null;};
 function einstellungen(){
- const e={spieler:Number(wert('spieler')||1),laenge:wert('laenge')||'mittel',ansage:wert('ansage')||'beides',
+ const e={licht:wert('licht')||'tag',spieler:Number(wert('spieler')||1),laenge:wert('laenge')||'mittel',ansage:wert('ansage')||'beides',
   mischen:!!($('mischen')&&$('mischen').checked),autogas:!!($('autogas')&&$('autogas').checked),tafel:!!($('tafel')&&$('tafel').checked),
   musik:!$('musikAn')||$('musikAn').checked,schoen:!$('schoen')||$('schoen').checked,
   erinnerung:!$('erinnerung')||$('erinnerung').checked,profi:!!($('profi')&&$('profi').checked),
@@ -46,6 +46,7 @@ function einstellungen(){
 function einstellungenLaden(){
  const e=(laden().einst)||{};
  const setze=(n,v)=>{const x=document.querySelector('input[name="'+n+'"][value="'+v+'"]');if(x)x.checked=true;};
+ if(e.licht)setze('licht',e.licht);
  if(e.spieler)setze('spieler',e.spieler);if(e.laenge)setze('laenge',e.laenge);if(e.ansage)setze('ansage',e.ansage);
  for(const [id,k] of [['mischen','mischen'],['autogas','autogas'],['tafel','tafel'],['musikAn','musik'],['schoen','schoen'],['erinnerung','erinnerung'],['profi','profi']])if($(id)&&typeof e[k]==='boolean')$(id).checked=e[k];
  if(e.teams){if($('team1'))$('team1').value=e.teams[0];if($('team2'))$('team2').value=e.teams[1];}
@@ -61,7 +62,9 @@ function bestwerte(){
 function zeige(id){for(const s of ['menu','stage','over'])if($(s))$(s).hidden=s!==id;document.body.classList.toggle('im-spiel',id==='stage');}
 function start(modus,opt){
  opt=opt||{};
+ const bisher=G.einst;
  G.einst=einstellungen();G.modus=modus;
+ if(bisher.schoen!==G.einst.schoen||bisher.licht!==G.einst.licht)weltNeu=true;
  const neueStadt=!opt.gleich&&(G.einst.mischen||!welt);
  if(neueStadt||opt.seed){seed=opt.seed||(G.einst.mischen?Math.floor(Math.random()*1e6)+1:1);welt=L.bauen(DAT,{seed});weltNeu=true;}
  const n=modus==='frei'?1:Math.min(2,G.einst.spieler);
@@ -124,6 +127,12 @@ function melde(s,text,art,ms){
 }
 function statusAnzeige(){
  for(const s of G.spieler){const h=$('halb'+s.i);if(!h)continue;
+  const tacho=h.querySelector('.tacho'),kmh=Math.round(Math.abs(s.kart.v)*3.6);
+  if(tacho.dataset.v!==String(kmh)){
+   tacho.dataset.v=kmh;tacho.firstElementChild.textContent=kmh;
+   tacho.style.setProperty('--speed',Math.min(1,kmh/(L.VBOOST*3.6)));
+  }
+  tacho.classList.toggle('boost',s.kart.boost>0);
   const z=s.zeit!=null?s.zeit:Math.max(0,G.renn);
   h.querySelector('.s-zeit').textContent=L.zeitText(z);
   if(s.nav)h.querySelector('.s-fehler').textContent='✗ '+s.nav.fehler;
@@ -338,13 +347,23 @@ function kamera(s,dt){
  const k=s.kart,c=s.cam||(s.cam={yaw:k.h,x:k.x,z:k.z,fov:70});
  /* nach dem Ziel: langsam um den Kart herum */
  if(s.zeit!=null){const a=c.yaw+Math.PI+(G.t-s.zielT)*0.8,r=6.5;return {cam:[k.x+Math.sin(a)*r,3.2,k.z-Math.cos(a)*r],ziel:[k.x,1.0,k.z],fov:62};}
- let ziel=k.h;if(k.v<-1)ziel=k.h;   // rueckwaerts: Kamera bleibt hinten
- c.yaw+=L.winkel(ziel-c.yaw)*Math.min(1,dt*(3.5+Math.abs(k.v)*0.18));
- const dist=6.2+Math.max(0,k.v)*0.07,fx=Math.sin(c.yaw),fz=-Math.cos(c.yaw);
- let d=dist;for(let t=1;t<=dist;t+=0.5){if(!L.frei(welt,k.x-fx*t,k.z-fz*t,0.4)){d=Math.max(1.6,t-0.6);break;}}
- const fov=68+Math.max(0,k.v)*0.55+(k.boost>0?8:0);c.fov+=(fov-c.fov)*Math.min(1,dt*3);
- s.wackeln=Math.max(0,(s.wackeln||0)-dt*2.2);const w=s.wackeln,r=()=>(Math.random()-0.5)*w;
- const normal={cam:[k.x-fx*d+r(),2.3+d*0.12+(k.y||0)*0.6+r(),k.z-fz*d+r()],ziel:[k.x+fx*5,1.1+(k.y||0)*0.5,k.z+fz*5],fov:c.fov};
+ // Blick in die Kurve, sanftes Ausfedern hinter Hindernissen.
+ const ruhig=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+ const v=Math.max(0,k.v),kurve=k.lenk*Math.min(1,v/12);
+ const folge=rate=>1-Math.exp(-rate*dt);
+ c.yaw+=L.winkel(k.h-c.yaw)*folge(5+v*0.26);
+ c.blick=(c.blick||0)+(kurve-(c.blick||0))*folge(6);
+ const dist=5.45+v*0.04,fx=Math.sin(c.yaw),fz=-Math.cos(c.yaw);
+ let frei=dist;
+ for(let t=1;t<=dist;t+=0.35)if(!L.frei(welt,k.x-fx*t,k.z-fz*t,0.4)){frei=Math.max(1.6,t-0.55);break;}
+ const d=c.dist=Math.min(frei,(c.dist||frei)+(dist-(c.dist||frei))*folge(4));
+ const fov=ruhig?67:64+v*0.42+(k.boost>0?8:0);c.fov+=(fov-c.fov)*folge(4);
+ s.wackeln=Math.max(0,(s.wackeln||0)-dt*2.2);
+ const r=()=>ruhig?0:(Math.random()-0.5)*s.wackeln*0.55;
+ const blick=c.yaw+c.blick*0.24;
+ const normal={cam:[k.x-fx*d+r(),1.92+d*0.12+k.y*0.6+r(),k.z-fz*d+r()],
+  ziel:[k.x+Math.sin(blick)*5,1.32+k.y*0.5,k.z-Math.cos(blick)*5],
+  roll:ruhig?0:-0.026*c.blick,fov:c.fov};
  if(G.vorschau&&G.strecke){/* Vorschau: vom Ziel zurueck zum Start */
   const V=G.vorschau,f=Math.min(1,V.t/Math.max(0.01,V.dauer)),e=f<0.35?0:(f-0.35)/0.65,sm=e*e*(3-2*e);
   const Z=G.strecke.ziel,lot=welt.lots[Z.lot],lx=(lot.x1+lot.x2)/2,lz=(lot.z1+lot.z2)/2;
@@ -377,8 +396,11 @@ function update(dt,eing){
   const vorher=s.kart.ladung;
   /* in kleinen Schritten rechnen: genaue Kollision auch bei schneller Fahrt */
   const n=Math.max(1,Math.ceil(dt/0.017));
+  let stoss=0,landung=false;
   for(let j=0;j<n;j++){L.fahren(welt,s.kart,j?Object.assign({},inp,{boost:false}):inp,dt/n,karts);
+   stoss=Math.max(stoss,s.kart.stoss);landung||=s.kart.landung;
    if(s.nav&&G.laeuft&&s.zeit==null)navEreignisse(s,L.navSchritt(welt,s.nav,s.kart,dt/n));}
+  s.kart.stoss=stoss;s.kart.landung=landung;
   if(s.kart.ladung<vorher){sfx('boost');melde(s,'⚡ Turbo!','info',900);}
   if(s.kart.stoss>4&&G.t>s.stossUhr){sfx('stoss');s.stossUhr=G.t+0.4;s.wackeln=Math.min(0.55,s.kart.stoss*0.035);
    try{if(R&&R.partikel){const fx=Math.sin(s.kart.h),fz=-Math.cos(s.kart.h);R.partikel('funken',s.kart.x+fx*1.3,0.5,s.kart.z+fz*1.3,16);}}catch(e){}
@@ -387,7 +409,17 @@ function update(dt,eing){
   if(s.pfeil&&G.t>s.pfeilBis)s.pfeil=null;
   if(s.kart.landung)sfx('landung');
   erinnern(s);
-  musik('motor',s.i,s.kart.v,inp.gas);
+  s.kart.bremst=inp.bremse>0.1;
+  const kart=s.kart;
+  let vorbei=0;
+  if(kart.v>6)for(const auto of welt.autos){
+   const dx=auto.x-kart.x,dz=auto.z-kart.z,d2=dx*dx+dz*dz;
+   if(d2>=64)continue;
+   const seite=dx*Math.cos(kart.h)+dz*Math.sin(kart.h);
+   const pegel=(1-d2/64)**2*Math.min(1,(kart.v-6)/5);
+   if(pegel>Math.abs(vorbei))vorbei=Math.sign(seite)*pegel;
+  }
+  musik('motor',s.i,kart.v,inp.gas,kart.boost>0,G.spieler.length>1,vorbei);
   musik('reifen',s.i,s.kart.rutscht?Math.min(1,Math.abs(s.kart.drift)*3):0);
   const hb=$('halb'+s.i);if(hb){const tl=hb.querySelector('.tempo');if(tl)tl.classList.toggle('an',s.kart.boost>0);}
  }
@@ -416,7 +448,7 @@ function starte3d(){
   fertig();return;}
  try{
   if(R&&weltNeu){R.weg();R=null;}
-  if(!R){const c=$('welt');R=window.StadtRender.init(c,welt,{schoen:G.einst.schoen,mobil:beruehrung});weltNeu=false;}
+  if(!R){const c=$('welt');R=window.StadtRender.init(c,welt,{abend:G.einst.licht==='abend',schoen:G.einst.schoen,mobil:beruehrung});weltNeu=false;}
   R.strecke(G.strecke);R.resize();
  }catch(e){console.error(e);}
  fertig();
@@ -429,7 +461,7 @@ function schleife(){
   try{update(dt);}catch(e){console.error(e);}
   if(R){const views=G.spieler.map(s=>kamera(s,dt));
    const pfeil=(G.spieler.find(s=>s.pfeil)||{}).pfeil||null;
-   try{R.frame({t:G.t,karts:G.spieler.map(s=>s.kart),views,countdown:G.countdown==null?null:G.countdown-0.2,pfeil});}catch(e){console.error(e);}}
+   try{R.frame({t:G.t,laeuft:G.laeuft,karts:G.spieler.map(s=>s.kart),views,countdown:G.countdown==null?null:G.countdown-0.2,pfeil});}catch(e){console.error(e);}}
  }
  requestAnimationFrame(schleife);
 }

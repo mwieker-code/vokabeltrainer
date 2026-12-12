@@ -5,16 +5,20 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Basecamp">
 <meta name="theme-color" content="#0D1017"><title>Town Race · Year 6</title>
-<link rel="stylesheet" href="../../assets/fonts.css?v=2"><link rel="stylesheet" href="style.css?v=20261202-schlicht">
+<link rel="stylesheet" href="../../assets/fonts.css?v=2"><link rel="stylesheet" href="style.css?v=20261212-twilight">
 </head><body><main class="stadt">
 <section id="menu">
  <header><a href="../games/">← Games</a><span>TOWN RACE · YEAR 6</span></header>
  <div class="held">
-  <canvas id="heldBild" width="960" height="420" aria-hidden="true"></canvas>
+  <img src="start.webp?v=20261212-twilight" width="1440" height="630" alt="">
   <div class="held-text"><p class="marke">Hilltop Town</p><h1>Town Race</h1>
-  <p class="lead">Go-kart race through a little English town. There is no map and no arrow – listen to the directions and find the way to the finish!</p></div>
+  <p class="lead">Listen to the navigator and race through town. Can you reach the finish without a wrong turn?</p></div>
  </div>
 
+ <fieldset class="lichtwahl"><legend>Time of day</legend>
+  <label><input type="radio" name="licht" value="tag">Daylight</label>
+  <label><input type="radio" name="licht" value="abend" checked>Sunset</label>
+ </fieldset>
  <h2>What do you want to play?</h2>
  <div class="modi">
   <button data-modus="rennen" class="m-rennen"><span class="m-icon" aria-hidden="true">🏁</span><span class="m-text"><span class="m-name">Navigator race</span><span class="m-info">The navigator tells you the way: <i>Turn left at the post office.</i> Drive fast, but turn the right way!</span><span class="m-best" data-best="rennen"></span></span></button>
@@ -46,7 +50,7 @@
   <fieldset><legend>Screen and sound</legend>
    <label class="schalter"><input type="checkbox" id="tafel"> Whiteboard mode: big buttons on the screen</label>
    <label class="schalter"><input type="checkbox" id="musikAn" checked> Music (sound effects: see the sound button at the bottom)</label>
-   <label class="schalter"><input type="checkbox" id="schoen" checked> Nice graphics: more people in the streets (switch off if it is slow)</label>
+   <label class="schalter"><input type="checkbox" id="schoen" checked> Sun shadows and more people in the streets (switch off if it is slow)</label>
   </fieldset>
   <fieldset><legend>Teams</legend>
    <div class="teams"><label>Team 1 <input type="text" id="team1" maxlength="18" value="Team Red"></label><label>Team 2 <input type="text" id="team2" maxlength="18" value="Team Blue"></label></div>
@@ -69,6 +73,7 @@
  <div id="halb0" class="halb">
   <div class="karte" aria-live="polite"><div class="k-kopf"><span class="k-team"></span><button class="k-hoer" type="button" data-hoer="0" aria-label="Hear the directions again">🔊</button></div><p class="k-text" lang="en"></p></div>
   <div class="tempo" aria-hidden="true"></div>
+  <div class="tacho" aria-hidden="true"><b>0</b> km/h</div>
   <div class="status"><span class="s-platz" hidden></span><span class="s-zeit">0:00.0</span><span class="s-fehler" title="wrong turns">✗ 0</span><span class="s-turbo" title="turbo">⚡</span></div>
   <p class="meldung" hidden></p>
   <div class="ziel-banner" hidden></div>
@@ -78,6 +83,7 @@
  <div id="halb1" class="halb">
   <div class="karte" aria-live="polite"><div class="k-kopf"><span class="k-team"></span><button class="k-hoer" type="button" data-hoer="1" aria-label="Hear the directions again">🔊</button></div><p class="k-text" lang="en"></p></div>
   <div class="tempo" aria-hidden="true"></div>
+  <div class="tacho" aria-hidden="true"><b>0</b> km/h</div>
   <div class="status"><span class="s-platz" hidden></span><span class="s-zeit">0:00.0</span><span class="s-fehler" title="wrong turns">✗ 0</span><span class="s-turbo" title="turbo">⚡</span></div>
   <p class="meldung" hidden></p>
   <div class="ziel-banner" hidden></div>
@@ -110,10 +116,10 @@
  <div class="over-knoepfe"><button id="gleich" class="primaer gross" type="button">Same route again</button><button id="neu" type="button">New race</button><button id="overMenu" type="button">Menu</button></div>
 </section>
 </main>
-<script src="daten.js?v=20261202-schlicht"></script>
-<script src="bild.js?v=20261202-schlicht"></script>
-<script src="logik.js?v=20261202-schlicht"></script>
-<script src="musik.js?v=20261202-schlicht"></script>
-<script src="spiel.js?v=20261202-schlicht"></script>
-<script type="module" src="render.js?v=20261202-schlicht"></script>
+<script src="daten.js?v=20261212-twilight"></script>
+<script src="bild.js?v=20261212-twilight"></script>
+<script src="logik.js?v=20261212-twilight"></script>
+<script src="musik.js?v=20261212-twilight"></script>
+<script src="spiel.js?v=20261212-twilight"></script>
+<script type="module" src="render.js?v=20261212-twilight"></script>
 </body></html>

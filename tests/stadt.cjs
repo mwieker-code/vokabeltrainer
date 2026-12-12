@@ -194,6 +194,18 @@ S.start('frei',{seed:6});
  lauf(40,()=>({gas:1,lenk:0,bremse:0}));
  ok(/pedestrian zone/.test(d.querySelector('#halb0 .meldung').textContent),'Hinweis: nicht durch die Fussgaengerzone');}
 ok(/📍/.test(d.getElementById('freiOrt').textContent),'Free drive zeigt, wo man ist');
+/* Tacho, Bremslicht und eine Landung im ersten von drei Teilschritten */
+S.start('frei',{seed:6});
+{
+ const k=G.spieler[0].kart,tacho=d.querySelector('#halb0 .tacho');
+ Object.assign(k,{v:10,luft:0.01,luftDauer:0.4,sprungH:0.5});
+ S.update(0.05,()=>({gas:0,bremse:1,lenk:0}));
+ ok(k.landung&&k.bremst,'Landung bis zum Zeichnen erhalten, Bremslicht an');
+ ok(+tacho.querySelector('b').textContent===Math.round(k.v*3.6),'Tacho in km/h');
+ k.ladung=1;
+ S.update(0.05,()=>({gas:1,bremse:0,lenk:0,boost:true}));
+ ok(!k.landung&&!k.bremst&&tacho.classList.contains('boost'),'Turbo, Bremslicht aus und keine doppelte Landung');
+}
 S.menu();ok(!d.getElementById('menu').hidden&&/Best: /.test(d.querySelector('[data-best="rennen"]').textContent),'Menue mit Bestzeit');
 
 console.log('stadt: '+checks+' Pruefungen bestanden');
