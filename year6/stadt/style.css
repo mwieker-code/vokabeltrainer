@@ -219,8 +219,24 @@ body.beruehrung.tafel .tacho{bottom:calc(max(14px,env(safe-area-inset-bottom)) +
  body.beruehrung .touch button{width:min(16vw,62px)}
 }
 
-.lichtwahl{display:flex;gap:12px;margin:18px 0 0;padding:6px 12px 12px}
-.lichtwahl label{flex:1;margin:0;padding:10px 0;text-indent:0;text-align:center;border-radius:10px;font-weight:800;cursor:pointer;background:#0d203d}
-.lichtwahl label:has(:checked){background:#ffcf60;color:#14213d}
+.lichtwahl{display:flex;gap:clamp(5px,1vw,12px);margin:18px 0 0;padding:6px 10px 12px}
+.lichtwahl label{flex:1;margin:0;padding:0 0 9px;text-indent:0;text-align:center;border-radius:10px;font-weight:800;cursor:pointer;background:#0d203d;overflow:hidden}
+.lichtwahl label::before{content:"";display:block;height:38px;margin-bottom:8px;
+ background:radial-gradient(circle at 68% 46%,#fff 0 8px,#ffeeb799 9px,transparent 28px),linear-gradient(#368bea,#c4ecff)}
+.lichtwahl label:has([value="abend"])::before{background:radial-gradient(circle at 68% 91%,#fff7b0 0 12px,#ffac44bb 13px,transparent 38px),linear-gradient(#604299,#e26779 53%,#ffb947)}
+.lichtwahl label:has([value="nacht"])::before{background:radial-gradient(circle at 68% 46%,#f0fcff 0 8px,#799ffc88 9px,transparent 26px),radial-gradient(#fff9 1px,transparent 1.3px) 2px 3px/43px 27px,radial-gradient(#fffb 1px,transparent 1.2px) 0 4px/71px 19px,linear-gradient(#090f2b,#404499)}
+.lichtwahl label:has(:checked){background:#ffcf60;color:#14213d;outline:2px solid #ffcf60}
+.lichtwahl label:has(:focus-visible){outline:3px solid white;outline-offset:3px}
 .lichtwahl input{accent-color:#172e51!important}
+@media(max-width:480px){.lichtwahl label{font-size:13px}.lichtwahl input[type=radio]{width:15px;height:15px;margin-right:3px}}
 .lichtwahl+h2{margin-top:16px}
+
+/* Keep the starting lights in view under the directions. */
+@media(min-width:840px) and (min-height:500px){
+ body:not(.split) .karte{width:min(820px,calc(100% - 162px));min-height:64px;padding-block:9px}
+ body:not(.split) .k-text{font-size:clamp(20px,2vw,26px);text-wrap:balance}
+ body:not(.split) .k-nav,body:not(.split) .k-nav svg{width:46px;height:46px}
+}
+.tempo.an{opacity:.23;animation:none}
+.tacho::before{content:"";position:absolute;inset:auto 0 0;height:6px;z-index:1;background:repeating-linear-gradient(90deg,transparent 0 8%,#0b192e 8% 10%)}
+@media(prefers-reduced-motion:reduce){.tempo.an{opacity:0}}
