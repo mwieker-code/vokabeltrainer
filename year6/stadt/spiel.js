@@ -449,7 +449,7 @@ function starte3d(){
   fertig();return;}
  try{
   if(R&&weltNeu){R.weg();R=null;}
-  if(!R){const c=$('welt');R=window.StadtRender.init(c,welt,{abend:G.einst.licht==='abend',schoen:G.einst.schoen,mobil:beruehrung});weltNeu=false;}
+  if(!R){const c=$('welt');R=window.StadtRender.init(c,welt,{night:G.einst.licht==='nacht',abend:G.einst.licht==='abend',schoen:G.einst.schoen,mobil:beruehrung});weltNeu=false;}
   R.strecke(G.strecke);R.resize();
  }catch(e){console.error(e);}
  fertig();
