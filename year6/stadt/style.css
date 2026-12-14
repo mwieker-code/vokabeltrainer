@@ -224,3 +224,13 @@ body.beruehrung.tafel .tacho{bottom:calc(max(14px,env(safe-area-inset-bottom)) +
 .lichtwahl label:has(:checked){background:#ffcf60;color:#14213d}
 .lichtwahl input{accent-color:#172e51!important}
 .lichtwahl+h2{margin-top:16px}
+
+/* Keep the starting lights in view under the directions. */
+@media(min-width:840px) and (min-height:500px){
+ body:not(.split) .karte{width:min(820px,calc(100% - 162px));min-height:64px;padding-block:9px}
+ body:not(.split) .k-text{font-size:clamp(20px,2vw,26px);text-wrap:balance}
+ body:not(.split) .k-nav,body:not(.split) .k-nav svg{width:46px;height:46px}
+}
+.tempo.an{opacity:.23;animation:none}
+.tacho::before{content:"";position:absolute;inset:auto 0 0;height:6px;z-index:1;background:repeating-linear-gradient(90deg,transparent 0 8%,#0b192e 8% 10%)}
+@media(prefers-reduced-motion:reduce){.tempo.an{opacity:0}}

@@ -353,16 +353,17 @@ function kamera(s,dt){
  const folge=rate=>1-Math.exp(-rate*dt);
  c.yaw+=L.winkel(k.h-c.yaw)*folge(5+v*0.26);
  c.blick=(c.blick||0)+(kurve-(c.blick||0))*folge(6);
- const dist=5.45+v*0.04,fx=Math.sin(c.yaw),fz=-Math.cos(c.yaw);
+ const grid=G.strecke?Math.max(0,1-v/9):0;
+ const dist=5.14+v*.032+grid*.81,fx=Math.sin(c.yaw),fz=-Math.cos(c.yaw);
  let frei=dist;
  for(let t=1;t<=dist;t+=0.35)if(!L.frei(welt,k.x-fx*t,k.z-fz*t,0.4)){frei=Math.max(1.6,t-0.55);break;}
  const d=c.dist=Math.min(frei,(c.dist||frei)+(dist-(c.dist||frei))*folge(4));
- const fov=ruhig?67:64+v*0.42+(k.boost>0?8:0);c.fov+=(fov-c.fov)*folge(4);
+ const fov=ruhig?67:62+v*0.48+(k.boost>0?8:0);c.fov+=(fov-c.fov)*folge(4);
  s.wackeln=Math.max(0,(s.wackeln||0)-dt*2.2);
  const r=()=>ruhig?0:(Math.random()-0.5)*s.wackeln*0.55;
  const blick=c.yaw+c.blick*0.24;
- const normal={cam:[k.x-fx*d+r(),1.92+d*0.12+k.y*0.6+r(),k.z-fz*d+r()],
-  ziel:[k.x+Math.sin(blick)*5,1.32+k.y*0.5,k.z-Math.cos(blick)*5],
+ const normal={cam:[k.x-fx*d+r(),1.65+d*0.126+k.y*0.6+r(),k.z-fz*d+r()],
+  ziel:[k.x+Math.sin(blick)*5,1.39+.42*grid+k.y*0.5,k.z-Math.cos(blick)*5],
   roll:ruhig?0:-0.026*c.blick,fov:c.fov};
  if(G.vorschau&&G.strecke){/* Vorschau: vom Ziel zurueck zum Start */
   const V=G.vorschau,f=Math.min(1,V.t/Math.max(0.01,V.dauer)),e=f<0.35?0:(f-0.35)/0.65,sm=e*e*(3-2*e);
