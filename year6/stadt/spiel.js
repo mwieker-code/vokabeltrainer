@@ -62,18 +62,32 @@ function bestwerte(){
 function zeige(id){for(const s of ['menu','stage','over'])if($(s))$(s).hidden=s!==id;document.body.classList.toggle('im-spiel',id==='stage');}
 function start(modus,opt){
  opt=opt||{};
+ for(const s of G.spieler)clearTimeout(s.meldUhr);
  const bisher=G.einst;
  G.einst=einstellungen();G.modus=modus;
  if(bisher.schoen!==G.einst.schoen||bisher.licht!==G.einst.licht)weltNeu=true;
  const neueStadt=!opt.gleich&&(G.einst.mischen||!welt);
  if(neueStadt||opt.seed){seed=opt.seed||(G.einst.mischen?Math.floor(Math.random()*1e6)+1:1);welt=L.bauen(DAT,{seed});weltNeu=true;}
- const n=modus==='frei'?1:Math.min(2,G.einst.spieler);
+ // The cup is local to this session and leaves the regular player setting intact.
+ if(opt.cup)G.cup={score:[0,0],round:1};
+ else if(!opt.keepCup)G.cup=null;
+ const n=modus==='frei'?1:G.cup?2:Math.min(2,G.einst.spieler);
  if(modus==='rennen'){
   if(!opt.gleich||!G.strecke)G.strecke=L.strecke(welt,KURVEN[G.einst.laenge]||8,opt.streckeSeed||Math.floor(Math.random()*1e6)+1);
  }else G.strecke=null;
  const plaetze=G.strecke?L.startplaetze(welt,G.strecke,n):freiStart(n);
+ if(G.cup&&G.cup.round===2)plaetze.reverse();
  G.spieler=plaetze.map((p,i)=>({i,name:n>1?G.einst.teams[i]:(G.einst.teams[0]==='Team Red'?'You':G.einst.teams[0]),kart:L.kart(p.x,p.z,p.h),
   nav:G.strecke?L.navigator(welt,G.strecke):null,zeit:null,cam:null,meldUhr:null,spur:[],hilfe:0,pfeilBis:0,stossUhr:0,pollerUhr:0,text:'',wende:false,wackeln:0,erinnert:null,platzUhr:0}));
+ G.wartenBis=null;
+ $('duelBar').hidden=n!==2;
+ if(n===2){
+  $('redTeam').textContent=G.spieler[0].name;
+  $('blueTeam').textContent=G.spieler[1].name;
+  $('redScore').textContent=G.cup?G.cup.score[0]:'01';
+  $('blueScore').textContent=G.cup?G.cup.score[1]:'02';
+  $('round').textContent=G.cup?(G.cup.score.every(x=>x===1)?'Final':'Race '+G.cup.round):'Duel';
+ }
  G.t=0;G.countdown=null;G.vorschau=modus==='rennen'?{t:0,dauer:opt.ohneVorschau?0:4.6}:null;G.laeuft=modus!=='rennen';G.pause=false;G.fertigZeit=null;G.renn=0;
  document.body.classList.toggle('split',n>1);document.body.classList.toggle('tafel',G.einst.tafel);document.body.classList.toggle('beruehrung',beruehrung||G.einst.tafel);
  document.body.classList.toggle('nur-hoeren',G.einst.ansage==='hoeren');
@@ -81,6 +95,8 @@ function start(modus,opt){
  document.body.classList.toggle('frei-modus',modus==='frei');
  for(let i=0;i<2;i++){const h=$('halb'+i);if(!h)continue;h.hidden=i>=n;
   h.querySelector('.k-team').textContent=n>1?G.spieler[i]?.name||'':'';h.style.setProperty('--team',FARBE[i]);
+  h.querySelector('.tempo').classList.remove('an');
+  h.querySelector('.s-platz').hidden=true;
   h.querySelector('.meldung').hidden=true;h.querySelector('.ziel-banner').hidden=true;
   h.querySelector('.karte').hidden=modus==='frei';h.querySelector('.status').hidden=modus==='frei';}
  if($('frei'))$('frei').hidden=modus!=='frei';
@@ -108,7 +124,7 @@ function vorschauEnde(){
 }
 function ueberspringen(){if(G.vorschau&&G.vorschau.t>0.4)G.vorschau.t=G.vorschau.dauer;}
 function menu(){
- G.zustand='menu';G.laeuft=false;musik('stop');musik('motorAus');try{speechSynthesis.cancel();}catch(e){}
+ G.cup=null;G.zustand='menu';G.laeuft=false;musik('stop');musik('motorAus');try{speechSynthesis.cancel();}catch(e){}
  zeige('menu');bestwerte();document.body.classList.remove('split');
 }
 
@@ -142,7 +158,7 @@ function statusAnzeige(){
   if(pl){if(G.spieler.length<2||!s.nav||!G.laeuft){pl.hidden=true;}
    else if(G.t>s.platzUhr){s.platzUhr=G.t+0.3;const o=G.spieler[1-s.i];
     const r=x=>x.zeit!=null?-1e6+x.zeit:L.restweg(welt,x.nav,x.kart);const a=r(s),b=r(o),vorn=a<=b;
-    pl.hidden=false;pl.textContent=vorn?'🥇 1st'+(s.zeit==null&&o.zeit==null&&b-a>=10?' · '+Math.round((b-a)/10)*10+' m ahead':''):'2nd'+(o.zeit==null&&s.zeit==null&&a-b>=10?' · '+Math.round((a-b)/10)*10+' m behind':'');
+    pl.hidden=false;pl.textContent=Math.abs(a-b)<.35&&s.zeit==null&&o.zeit==null?'Joint 1st':vorn?'🥇 1st'+(s.zeit==null&&o.zeit==null&&b-a>=10?' · '+Math.round((b-a)/10)*10+' m ahead':''):'2nd'+(o.zeit==null&&s.zeit==null&&a-b>=10?' · '+Math.round((a-b)/10)*10+' m behind':'');
     pl.classList.toggle('vorn',vorn);}}}
 }
 function countdownAnzeige(){
@@ -197,28 +213,58 @@ function imZiel(s){
  zeigeText(s,'🏁 You found '+welt.orte[G.strecke.ziel.ort].en+'. Well done!');
  const h=$('halb'+s.i);
  const erster=G.spieler.filter(x=>x.zeit!=null).length===1;
- if(h){const b=h.querySelector('.ziel-banner');b.hidden=false;b.innerHTML='<b>'+(G.spieler.length>1&&erster?'🏆 '+esc(s.name)+' wins!':'🏁 Finish!')+'</b><span>'+L.zeitText(s.zeit)+'</span>';}
+ if(h){const b=h.querySelector('.ziel-banner');b.hidden=false;b.innerHTML='<b>🏁 Finish!</b><span>'+L.zeitText(s.zeit)+'</span>';}
  if(G.spieler.every(x=>x.zeit!=null)){G.fertigZeit=G.t+1.5;}
  else if(G.spieler.length>1&&erster){G.fertigZeit=null;G.wartenBis=G.t+45;}
 }
 
 /* ---------------- Ergebnis ---------------- */
+function turnHistory(log){
+ if(!log.length)return '';
+ let run=0,best=0;
+ const marks=log.map(step=>{
+  run=step.ok?run+1:0;
+  best=Math.max(best,run);
+  return step.ok?'<i>✓</i>':'<i class="miss">×</i>';
+ });
+ return '<div class="turns"><strong>Best streak · '+best+' in a row</strong><div aria-hidden="true">'+marks.join('')+'</div></div>';
+}
 function ergebnis(){
+ if(G.zustand==='ende')return;
  G.laeuft=false;G.zustand='ende';musik('leise',true);musik('motorAus');try{speechSynthesis.cancel();}catch(e){}
  const d=laden();d.best=d.best||{};d.sterne=d.sterne||{};d.rennen=(d.rennen||0)+1;
  const lg=G.einst.laenge,teile=[];let neuBest=false;
  const sortiert=G.spieler.slice().sort((a,b)=>(a.zeit==null?1e9:a.zeit)-(b.zeit==null?1e9:b.zeit));
+ const draw=sortiert.length===2&&sortiert[0].zeit!=null&&sortiert[0].zeit===sortiert[1].zeit;
+ const winner=!draw&&sortiert[0].zeit!=null?sortiert[0]:null;
  for(const s of G.spieler){
   const st=s.zeit==null?0:Math.max(1,L.sterne(s.nav)-(s.hilfe?1:0));
   if(s.zeit!=null&&(!d.best[lg]||s.zeit<d.best[lg])){d.best[lg]=Math.round(s.zeit*10)/10;neuBest=true;}
   d.sterne[lg]=Math.max(d.sterne[lg]||0,st);
-  teile.push('<div class="e-karte" style="--team:'+FARBE[s.i]+'"><p class="e-name">'+(G.spieler.length>1&&sortiert[0]===s&&s.zeit!=null?'🏆 ':'')+esc(s.name)+'</p>'
+  teile.push('<div class="e-karte" style="--team:'+FARBE[s.i]+'"><p class="e-name">'+(G.spieler.length>1&&winner===s?'🏆 ':'')+esc(s.name)+'</p>'
    +'<p class="e-sterne" aria-label="'+st+' stars">'+'★'.repeat(st)+'☆'.repeat(3-st)+'</p>'
    +'<p class="e-zeit">'+(s.zeit!=null?L.zeitText(s.zeit):'did not finish')+'</p>'
-   +'<p>'+s.nav.richtig+' right turns · '+s.nav.fehler+' wrong '+(s.nav.fehler===1?'turn':'turns')+(s.hilfe?' · help: '+s.hilfe:'')+'</p></div>');
+   +'<p>'+s.nav.richtig+' correct · '+s.nav.fehler+' wrong '+(s.nav.fehler===1?'turn':'turns')+(s.hilfe?' · help: '+s.hilfe:'')+'</p>'+turnHistory(s.nav.log)+'</div>');
  }
  sichern(d);
- $('overTitel').textContent=G.spieler.length>1&&sortiert[0].zeit!=null?sortiert[0].name+' wins!':neuBest?'New best time!':'Finish!';
+ $('cupResult').hidden=$('cupActions').hidden=!G.cup;
+ $('gleich').parentElement.hidden=!!G.cup;
+ let title=draw?'Dead heat!':G.spieler.length>1&&winner?winner.name+' wins!':neuBest?'New best time!':'Finish!';
+ if(G.cup){
+  const cup=G.cup;
+  if(winner)cup.score[winner.i]++;
+  cup.done=cup.score.includes(2);
+  cup.draw=draw;
+  if(cup.done)title=winner.name+' wins the cup!';
+  else if(winner)title=winner.name+' wins race '+cup.round+'!';
+  $('cupResult').innerHTML='<span>'+esc(G.spieler[0].name)+'</span><b>'+cup.score.join(' – ')+'</b><span>'+esc(G.spieler[1].name)+'</span>';
+  $('cupNext').textContent=cup.done?'New cup':draw?'Replay this race':cup.score.every(x=>x===1)?'Start the final':'Next race';
+ }
+ $('overTitel').textContent=title;
+ if(G.spieler.length===2){
+  document.querySelector('.l-0').textContent='— '+G.spieler[0].name;
+  document.querySelector('.l-1').textContent='— '+G.spieler[1].name;
+ }else document.querySelector('.l-0').textContent='— Your route';
  $('ergebnis').innerHTML='<div class="e-raster">'+teile.join('')+'</div><p class="e-ziel">The finish was at <b lang="en">'+esc(welt.orte[G.strecke.ziel.ort].en)+'</b>.</p>';
  /* Protokoll: alle Abbiegungen */
  $('protokoll').innerHTML=G.spieler.map(s=>'<div class="p-spalte" style="--team:'+FARBE[s.i]+'"><h3>'+(G.spieler.length>1?esc(s.name)+': ':'')+'your directions</h3><ol lang="en">'
@@ -461,8 +507,8 @@ function schleife(){
  if(G.zustand==='spiel'){
   try{update(dt);}catch(e){console.error(e);}
   if(R){const views=G.spieler.map(s=>kamera(s,dt));
-   const pfeil=(G.spieler.find(s=>s.pfeil)||{}).pfeil||null;
-   try{R.frame({t:G.t,laeuft:G.laeuft,karts:G.spieler.map(s=>s.kart),views,countdown:G.countdown==null?null:G.countdown-0.2,pfeil});}catch(e){console.error(e);}}
+   const arrows=G.spieler.map(s=>s.pfeil);
+   try{R.frame({t:G.t,laeuft:G.laeuft,karts:G.spieler.map(s=>s.kart),views,countdown:G.countdown==null?null:G.countdown-0.2,arrows});}catch(e){console.error(e);}}
  }
  requestAnimationFrame(schleife);
 }
@@ -480,9 +526,17 @@ function tonHinweis(){const b=$('tonAus');if(!b)return;setTimeout(()=>{b.hidden=
 function binden(){
  document.querySelectorAll('[data-modus]').forEach(b=>b.addEventListener('click',()=>start(b.dataset.modus)));
  const klick=(id,f)=>{const e=$(id);if(e)e.addEventListener('click',f);};
- klick('pauseKnopf',pausieren);klick('weiter',fortsetzen);klick('nochmal',()=>{fortsetzen();start(G.modus,{gleich:true});});
+ klick('pauseKnopf',pausieren);klick('weiter',fortsetzen);klick('nochmal',()=>{fortsetzen();start(G.modus,{gleich:true,keepCup:true});});
  klick('zumMenu',()=>{fortsetzen();menu();});klick('woerterKnopf',woerterZeigen);klick('woerterZu',()=>{$('woerter').hidden=true;});
  klick('karteKnopf',grosseKarte);klick('karteZu',()=>{$('grosskarte').hidden=true;});
+ klick('cup',()=>start('rennen',{cup:true}));
+ klick('cupExit',menu);
+ klick('cupNext',()=>{
+  if(G.zustand!=='ende'||!G.cup)return;
+  if(G.cup.done)return start('rennen',{cup:true});
+  if(!G.cup.draw)G.cup.round++;
+  start('rennen',{keepCup:true,gleich:G.cup.draw});
+ });
  klick('gleich',()=>start('rennen',{gleich:true}));klick('neu',()=>start('rennen'));klick('overMenu',menu);
  klick('tonAus',()=>{musik('wecken');if(G.einst.musik)musik('start');$('tonAus').hidden=true;});
  if($('welt'))$('welt').addEventListener('pointerdown',ueberspringen);

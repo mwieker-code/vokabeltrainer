@@ -208,4 +208,31 @@ S.start('frei',{seed:6});
 }
 S.menu();ok(!d.getElementById('menu').hidden&&/Best: /.test(d.querySelector('[data-best="rennen"]').textContent),'Menue mit Bestzeit');
 
+/* The cup has its own two-player setting and replay policy. */
+{
+ const click=id=>d.getElementById(id).click();
+ const finish=(a,b)=>{G.spieler[0].zeit=a;G.spieler[1].zeit=b;S.ergebnis();};
+ click('cup');
+ ok(G.spieler.length===2&&G.cup.round===1&&G.cup.score.join()==='0,0','Cup startet mit beiden Teams');
+ G.spieler[0].nav.log=[true,true,false,true,true,true].map(ok=>({ok,text:'Turn left.'}));
+ finish(42,43);S.ergebnis();
+ ok(/3 in a row/.test(d.querySelector('.turns').textContent)&&d.querySelectorAll('.turns .miss').length===1,'Laengste richtige Serie endet bei Fehler');
+ ok(G.cup.score.join()==='1,0','Ergebnis nur einmal werten');
+ click('cupNext');
+ ok(G.cup.round===2&&G.wartenBis===null,'Naechste Runde ohne alten Zeitablauf');
+ S.pausieren();click('nochmal');
+ ok(G.cup.score.join()==='1,0'&&G.cup.round===2,'Neustart behaelt den Spielstand');
+ const route=G.strecke;
+ finish(32,32);click('cupNext');
+ ok(G.strecke===route&&G.cup.score.join()==='1,0'&&G.cup.round===2,'Bei Gleichstand die Strecke wiederholen');
+ finish(null,45);click('cupNext');
+ ok(G.cup.score.join()==='1,1'&&d.getElementById('round').textContent==='Final','Finale nach Ausfall');
+ finish(22,21);
+ ok(G.cup.done&&G.cup.score.join()==='1,2'&&/wins the cup/.test(d.getElementById('overTitel').textContent),'Zwei Siege fuer den Pokal');
+ click('cupNext');finish(22,25);click('cupNext');finish(21,24);
+ ok(G.cup.done&&G.cup.score.join()==='2,0','Direkter Sieg nach zwei Rennen');
+ click('cupExit');S.start('rennen');
+ ok(G.spieler.length===1&&!G.cup&&d.getElementById('duelBar').hidden,'Einzelspiel bleibt eingestellt');
+ S.menu();
+}
 console.log('stadt: '+checks+' Pruefungen bestanden');

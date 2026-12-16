@@ -307,7 +307,7 @@ export function init(canvas,welt,opts={}){
  const project=new THREE.Matrix4(),look=new THREE.Vector3();
  const reflectRoad={value:false};
  let pavement;
- function wetPass(){
+ function wetPass(split=false){
   if(!mirror)return;
   reflected.copy(camera);
   camera.getWorldDirection(look).add(camera.position);look.y*=-1;
@@ -316,7 +316,7 @@ export function init(canvas,welt,opts={}){
   reflected.lookAt(look);reflected.updateMatrixWorld();
   project.multiplyMatrices(reflected.projectionMatrix,reflected.matrixWorldInverse);
   const old=renderer.clippingPlanes;
-  mirror.setSize(Math.min(800,Math.ceil(canvas.width*.48)),Math.min(480,Math.ceil(canvas.height*.48)));
+  mirror.setSize(Math.min(split?320:800,Math.ceil(canvas.width*(split?.19:.48))),Math.min(split?360:480,Math.ceil(canvas.height*(split?.38:.48))));
   renderer.clippingPlanes=clip;
   pavement.visible=false;
   renderer.setRenderTarget(mirror);
@@ -1542,7 +1542,17 @@ export function init(canvas,welt,opts={}){
   const sch=new THREE.Mesh(new THREE.PlaneGeometry(4.1,5.25),schattenMat.clone());
   sch.material.opacity=0.98;sch.rotation.x=-Math.PI/2;sch.position.y=0.032;g.add(sch);
   /* Marke ueber dem Kart (fuer das andere Team gut zu sehen) */
-  const marke=teil(g,new THREE.ConeGeometry(0.35,0.6,4),new THREE.MeshBasicMaterial({color:farbe}),0,3.0,0,1,1,1,Math.PI);
+  const badge=leinwand(192,144,(ctx,w,h)=>{
+   const tint=nr===1?'#ff5362':'#4bc4ff';
+   ctx.fillStyle='#061127';ctx.strokeStyle=tint;ctx.lineWidth=7;
+   ctx.beginPath();ctx.roundRect(16,8,160,79,20);ctx.fill();ctx.stroke();
+   ctx.fillStyle='white';ctx.textAlign='center';ctx.font='italic 900 61px Arial';
+   ctx.fillText('P'+nr,w/2,69);
+   ctx.beginPath();ctx.moveTo(52,100);ctx.lineTo(96,120);ctx.lineTo(140,100);
+   ctx.lineWidth=15;ctx.stroke();
+  });
+  const marke=new THREE.Sprite(new THREE.SpriteMaterial({map:badge,depthWrite:false,transparent:true}));
+  marke.scale.set(.96,.72,1);g.add(marke);
   g.userData={k,raeder,lenk,helm,flamme,reflex,licht,bremslicht,sch,marke};
   scene.add(g);return g;
  }
@@ -1599,8 +1609,9 @@ export function init(canvas,welt,opts={}){
   const plane=new THREE.Mesh(new THREE.PlaneGeometry(2,2),fx);screen.add(plane);
   const calm=window.matchMedia('(prefers-reduced-motion: reduce)');
   return {
-   draw(kart){
-    const w=canvas.width,h=canvas.height;
+   draw(kart,split=false){
+    // Offscreen buffers use local UVs. The final pass restores the player's viewport.
+    const w=split?Math.ceil(canvas.width/2):canvas.width,h=canvas.height;
     target.setSize(w,h);
     const sy=2*Math.tan(camera.fov*Math.PI/360);
     uniforms.extent.value.set(sy*camera.aspect,sy);
@@ -1631,7 +1642,7 @@ export function init(canvas,welt,opts={}){
   u.bremslicht.opacity=s.bremst?.93:abend?.36:.09;
   u.sch.position.y=0.032-(s.y||0);
   u.sch.material.opacity=0.98/(1+Math.max(0,s.y||0));
-  u.marke.position.y=3.0+Math.sin(t*3)*0.12;u.marke.rotation.y=t*1.5;
+  u.marke.position.y=2.66+(reducedMotion.matches?0:Math.sin(t*3)*.06);
  }
 
  /* ===== Leute auf den Gehwegen ===== */
@@ -1779,16 +1790,29 @@ export function init(canvas,welt,opts={}){
   const cd=st.countdown;startLichter.forEach((m,i)=>m.color.set(cd==null?(st.laeuft?'#30D158':'#331111'):cd<=0?'#30D158':(3-cd)>=i?'#FF3B30':'#331111'));
   KART.forEach((m,i)=>{const s=st.karts&&st.karts[i];if(!s){m.visible=false;return;}kartSetzen(m,s,t);spuren(i,s,dt);});
   partikelSchritt(dt);
-  if(st.pfeil){PFEIL.visible=true;PFEIL.position.set(st.pfeil.x,3.2+Math.sin(t*4)*0.3,st.pfeil.z);PFEIL.rotation.y=-st.pfeil.h;}else PFEIL.visible=false;
+  const arrow=i=>{
+   const p=st.arrows?st.arrows[i]:st.pfeil;
+   PFEIL.visible=!!p;
+   if(p){PFEIL.position.set(p.x,3.2+Math.sin(t*4)*.3,p.z);PFEIL.rotation.y=-p.h;}
+  };
   const views=st.views||[];
-  reflectRoad.value=views.length===1;
+  reflectRoad.value=!!mirror;
   if(views.length>1){
    renderer.setScissorTest(true);
-   views.forEach((v,i)=>{KART.forEach((m,j)=>{m.userData.marke.visible=j!==i;});kamera(v,(w/2)/h);renderer.setViewport(i*w/2,0,w/2,h);renderer.setScissor(i*w/2,0,w/2,h);renderer.render(scene,camera);});
+   views.forEach((v,i)=>{
+    kamera(v,(w/2)/h);
+    KART.forEach(m=>{m.userData.marke.visible=false;});
+    PFEIL.visible=false;
+    wetPass(true);
+    arrow(i);
+    KART.forEach((m,j)=>{m.userData.marke.visible=j!==i;});
+    renderer.setViewport(i*w/2,0,w/2,h);renderer.setScissor(i*w/2,0,w/2,h);
+    if(finish)finish.draw(st.karts?.[i],true);else renderer.render(scene,camera);
+   });
    renderer.setScissorTest(false);renderer.setViewport(0,0,w,h);return;
   }
   KART.forEach(m=>{m.userData.marke.visible=false;});
-  if(views[0]){kamera(views[0],w/h);wetPass();if(finish)finish.draw(st.karts?.[0]);else renderer.render(scene,camera);}
+  if(views[0]){kamera(views[0],w/h);PFEIL.visible=false;wetPass();arrow(0);if(finish)finish.draw(st.karts?.[0]);else renderer.render(scene,camera);}
  }
  function weg(){mirror?.dispose();finish?.dispose();umgebung.dispose();rauchMat.dispose();sonne.shadow.dispose();scene.traverse(o=>{if(o.geometry)o.geometry.dispose();const m=o.material;(Array.isArray(m)?m:m?[m]:[]).forEach(x=>{if(x.map)x.map.dispose();x.emissiveMap?.dispose();x.dispose();});});renderer.dispose();}
  return {frame,resize,strecke,renderer,weg,partikel,atlas:{genutzt:AG.y+AG.zeile,hoehe:AG.c.height}};
