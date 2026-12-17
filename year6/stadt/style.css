@@ -306,3 +306,71 @@ body.split .ziel-banner b{font-style:italic;font-size:clamp(18px,3vw,34px)}
 body.split .ziel-banner span{font-size:clamp(16px,2vw,25px)}
 body.split .karte.neu{animation:none}
 #cupActions button:focus-visible{outline-offset:4px}
+
+/* Championship desk */
+.co-panel,#champ,#board header{display:flex;align-items:center;gap:14px}
+.co-panel{flex-wrap:wrap;margin:15px 0;padding:14px 16px;border:1px solid #55d5cc65;border-radius:16px;background:#081729b8}
+.co-panel label{font-weight:850;font-size:18px;color:#75ffde}
+.co-panel input,#boardCo{accent-color:#58f6cd;width:19px;height:19px;vertical-align:middle}
+.co-panel span{flex:1 1 190px;font-size:14px;line-height:1.35;color:#e0eafa}
+.co-panel small:empty{display:none}
+.co-panel button,#board button,#board select{border:0;border-radius:12px;padding:10px 14px;background:#243c61;color:white;font:750 15px/1.3 Inter,system-ui}
+.co-panel:has(:checked){border-color:#5cebc9}
+body.co .k-hoer,body.co.separate .karte{display:none}
+body.co .karte{padding-right:14px}
+body.co .k-text::before{content:"READ ALOUD";display:block;font:800 11px/1.5 system-ui;letter-spacing:.13em;color:#6bffce}
+body.co .wende .k-text::before{color:#8f2329}
+#champ{grid-column:1/-1;color:white;padding:18px 26px;background:linear-gradient(112deg,#096457 16%,#194953 16% 18%,#091933 18% 72%,#116868 72% 75%,#09736f 75%);border:1px solid #55e8ce66;gap:40px}
+#champ::after{display:none}
+#champ .m-name{font:italic 900 clamp(18px,4vw,25px)/1.2 Inter,system-ui;text-transform:uppercase;color:#7affdd}
+#champ .m-info{color:#fff;font-weight:600;max-width:320px}
+#champ svg{flex:none}
+#champ .vs{margin-left:auto;font:italic 900 24px/1 Inter,system-ui;white-space:nowrap}
+#board header{justify-content:space-between;font:750 12px monospace;letter-spacing:.13em;color:#81fbe1;margin:8px 0 32px}
+#board h1{overflow-wrap:anywhere;font-size:clamp(26px,6vw,46px)}
+#board .primaer{background:#ffcf60;color:#081729;font-size:18px;padding:14px 20px}
+#board button:hover,.co-panel button:hover{filter:brightness(1.2)}
+#entries{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:20px 0}
+#entries label{display:flex;gap:9px;align-items:center;font-size:14px;font-weight:900;color:#ff817f}
+#entries label:nth-child(even){color:#65ccff}
+#entries input{min-width:0;width:100%;border:1px solid #ffffff35;background:#081a35;color:white;border-radius:11px;padding:12px}
+#nameError{color:#ffb7ab}
+#board .note{font-size:14px;color:#c3d3e6}
+#tree{display:flex;gap:22px;margin-top:24px}
+.round{flex:1;min-width:0;display:grid;grid-template-rows:auto;grid-auto-rows:1fr;gap:12px;align-items:center}
+.round h3{margin:0;font:800 13px/1.3 system-ui;text-transform:uppercase;letter-spacing:.09em;color:#9ebbd7}
+.pair{position:relative;background:#09172d;border:1px solid #ffffff28;border-radius:13px;font-size:15px;font-weight:750}
+.pair.live{outline:2px solid #ffcf60;box-shadow:0 0 24px #ffcf6026}
+.pair span{display:block;overflow-wrap:anywhere;padding:9px 10px 9px 16px;border-left:4px solid #ff6571;border-radius:10px 0 0 0}
+.pair span+span{border-top:1px solid #ffffff20;border-left-color:#58b7ff;border-radius:0 0 0 10px}
+.pair .won{color:#71fcd1;background:#49ffcd14}
+.pair .won::before{content:"✓ "}
+#tree{position:relative}
+#tree svg{position:absolute;inset:0;pointer-events:none}
+#board.winner h1{color:#ffdc79;text-shadow:0 3px #8e4517,0 0 35px #ffc54566}
+#board.winner .round:last-child .won{color:#0b2032;background:linear-gradient(105deg,#ffb238,#fff198);border-color:#ffbc49;box-shadow:0 0 26px #ffcd4538}
+#board.winner #versus{border:1px solid #ffc95e66;border-radius:14px;padding:15px;background:linear-gradient(120deg,#172e4a,#081329)}
+@media(prefers-reduced-motion:no-preference){
+ #board.winner h1{animation:win .65s ease-out}
+ @keyframes win{from{transform:translateY(-15px);opacity:0}to{transform:none;opacity:1}}
+}
+#versus{font:italic 900 25px/1.2 Inter,system-ui;color:#ffdf80;margin:26px 0 10px;overflow-wrap:anywhere}
+#roles{font-size:15px}
+@media(max-width:620px){
+ #champ{gap:12px;padding:14px 10px}
+ #champ svg{width:46px}
+ #champ .vs{display:none}
+ #tree{gap:8px}
+ .pair{font-size:12px}
+ .pair span{padding:7px 4px}
+ .round h3{font-size:11px;letter-spacing:0}
+ .pair::before,.pair::after{display:none}
+ #entries input{padding:9px 5px}
+}
+#board{padding-top:10px}
+#board header{margin:0 0 16px}
+#board #tree{margin-top:16px}
+#board #versus{margin:17px 0 6px}
+#roles{margin:0 0 10px}
+@media(min-width:621px) and (max-width:760px){#champ .vs{display:none}}
+@media(max-width:420px){#champ .m-name{font-size:16px;overflow-wrap:anywhere}#champ svg{width:37px}.co-panel span{flex-basis:100%}}

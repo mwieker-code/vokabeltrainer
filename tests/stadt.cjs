@@ -235,4 +235,38 @@ S.menu();ok(!d.getElementById('menu').hidden&&/Best: /.test(d.querySelector('[da
  ok(G.spieler.length===1&&!G.cup&&d.getElementById('duelBar').hidden,'Einzelspiel bleibt eingestellt');
  S.menu();
 }
+/* Co-driver and classroom knockout. */
+{
+ const click=id=>d.getElementById(id).click();
+ const end=(a,b)=>{G.spieler[0].zeit=a;G.spieler[1].zeit=b;S.ergebnis();};
+ d.getElementById('coDriver').checked=true;
+ S.start('rennen',{seed:6,ohneVorschau:true});S.update(4);
+ ok(G.co&&!G.einst.erinnerung&&G.einst.ansage==='lesen'&&!S.hilfe(0),'Co-driver ohne Stimme, Erinnerung oder Pfeil');
+ ok(d.querySelector('#halb0 .k-text').textContent===G.spieler[0].text,'Ansage zum Vorlesen');
+ S.menu();click('cup');ok(G.co&&G.cup&&G.spieler.length===2,'Cup mit Co-Driver');S.menu();
+ for(const n of [4,8]){
+  if(n===4)click('champ');else click('resetDraw');
+  const select=d.getElementById('teamCount');select.value=String(n);select.dispatchEvent(new w.Event('change'));
+  const names=d.querySelectorAll('#entries input');
+  names[0].value=names[1].value;click('buildDraw');
+  ok(!d.getElementById('setup').hidden,'Doppelte Namen ablehnen');
+  names[0].value='North <West>';click('buildDraw');
+  ok(d.querySelectorAll('#tree .pair').length===n-1,'Vollstaendiger Turnierbaum');
+  for(let i=0;i<n-1;i++){
+   click('matchStart');
+   ok(G.match&&G.spieler.length===2&&G.co,'Turnierpaar mit Co-Driver');
+   if(i===0){
+    const route=G.strecke;
+    S.pausieren();click('nochmal');ok(G.match&&G.strecke===route,'Turnier-Neustart');
+    end(41,41);click('showDraw');ok(G.strecke===route,'Stechen auf derselben Strecke');
+   }
+   end(32,34);click('showDraw');
+   if(!i){click('leaveBoard');click('champ');}
+  }
+  ok(d.getElementById('boardTitle').textContent==='North <West> wins!'&&d.getElementById('matchStart').hidden,'Champion nach '+(n-1)+' Rennen');
+ }
+ click('leaveBoard');d.getElementById('coDriver').checked=false;
+ S.start('rennen');ok(!G.match&&!G.co&&G.spieler.length===1,'Einzelrennen nach dem Turnier');S.menu();
+}
+
 console.log('stadt: '+checks+' Pruefungen bestanden');

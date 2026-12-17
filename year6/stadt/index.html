@@ -5,12 +5,12 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Basecamp">
 <meta name="theme-color" content="#0D1017"><title>Town Race · Year 6</title>
-<link rel="stylesheet" href="../../assets/fonts.css?v=2"><link rel="stylesheet" href="style.css?v=20261216-cup">
+<link rel="stylesheet" href="../../assets/fonts.css?v=2"><link rel="stylesheet" href="style.css?v=20261218-festival">
 </head><body><main class="stadt">
 <section id="menu">
  <header><a href="../games/">← Games</a><span>TOWN RACE · YEAR 6</span></header>
  <div class="held">
-  <img src="start.webp?v=20261216-cup" width="1440" height="630" alt="">
+  <img src="start.webp?v=20261218-festival" width="1440" height="630" alt="">
   <div class="held-text"><p class="marke">Hilltop Town</p><h1>Town Race</h1>
   <p class="lead">Listen to the navigator and race through town. Can you reach the finish without a wrong turn?</p></div>
  </div>
@@ -19,6 +19,12 @@
   <label><input type="radio" name="licht" value="tag">Daylight</label>
   <label><input type="radio" name="licht" value="abend">Sunset</label><label><input type="radio" name="licht" value="nacht" checked>Night</label>
  </fieldset>
+ <div class="co-panel">
+  <label><input id="coDriver" type="checkbox"> Co-Driver</label>
+  <span>One partner drives, the other reads the English cards aloud. Race modes only.</span>
+  <button type="button" id="reader">Open cards ↗</button>
+  <small id="readerInfo" role="status"></small>
+ </div>
  <h2>What do you want to play?</h2>
  <div class="modi">
   <button data-modus="rennen" class="m-rennen"><span class="m-icon" aria-hidden="true">🏁</span><span class="m-text"><span class="m-name">Navigator race</span><span class="m-info">The navigator tells you the way: <i>Turn left at the post office.</i> Drive fast, but turn the right way!</span><span class="m-best" data-best="rennen"></span></span></button>
@@ -34,6 +40,11 @@
    </svg>
    <span class="m-text"><span class="m-name">Duel Cup</span><span class="m-info">Win two races to take the cup! Use two controllers or WASD and the arrow keys.</span></span>
    <span class="vs">1 vs 1</span>
+  </button>
+  <button type="button" id="champ">
+   <svg width="66" height="58" viewBox="0 0 66 58" fill="none" stroke="#61f7cc" stroke-width="4" aria-hidden="true"><path d="M4 8h19v13H4m0 16h19v13H4M23 15h15v28H23M38 29h17"/><circle cx="56" cy="29" r="7" fill="#ffcf60" stroke="none"/></svg>
+   <span class="m-text"><span class="m-name">Championship</span><span class="m-info">Four or eight teams. Win your match to reach the next round.</span></span>
+   <span class="vs">4 / 8</span>
   </button>
  </div>
 
@@ -80,6 +91,26 @@
  </ul>
 </section>
 
+<section id="board" hidden>
+ <header><button id="leaveBoard">← Menu</button><span>HILLTOP · KNOCKOUT</span></header>
+ <h1 id="boardTitle" tabindex="-1">Championship</h1>
+ <div id="setup">
+  <p>Enter teams in pairs. Each match is one race. The winners advance to the final.</p>
+  <label>Teams <select id="teamCount"><option>4</option><option>8</option></select></label>
+  <div id="entries"></div>
+  <label><input type="checkbox" id="boardCo"> Co-Driver · one driver and one reader per team</label>
+  <p id="nameError" role="alert"></p>
+  <button class="primaer" id="buildDraw">Create bracket</button>
+ </div>
+ <div id="draw" hidden>
+  <div id="tree"></div>
+  <p id="versus"></p>
+  <p id="roles"></p>
+  <button class="primaer" id="matchStart">Start match</button>
+  <button id="resetDraw">New tournament</button>
+ </div>
+ <p class="note">You can return to the menu between matches. Keep this tab open. Reloading clears the bracket.</p>
+</section>
 <section id="stage" hidden>
  <canvas id="welt" aria-label="Town Race 3D"></canvas>
  <div id="halb0" class="halb">
@@ -122,6 +153,7 @@
 <section id="over" hidden>
  <header><span>TOWN RACE · RESULTS</span></header>
  <h1 id="overTitel" tabindex="-1">Finish!</h1>
+ <div class="over-knoepfe" id="matchActions" hidden><button class="primaer" id="showDraw">View bracket</button></div>
  <div id="cupResult" hidden></div>
  <div id="ergebnis"></div>
  <div class="over-knoepfe" id="cupActions" hidden><button class="primaer" id="cupNext">Next race</button><button id="cupExit">Menu</button></div>
@@ -131,10 +163,10 @@
  <div class="over-knoepfe"><button id="gleich" class="primaer gross" type="button">Same route again</button><button id="neu" type="button">New race</button><button id="overMenu" type="button">Menu</button></div>
 </section>
 </main>
-<script src="daten.js?v=20261216-cup"></script>
-<script src="bild.js?v=20261216-cup"></script>
-<script src="logik.js?v=20261216-cup"></script>
-<script src="musik.js?v=20261216-cup"></script>
-<script src="spiel.js?v=20261216-cup"></script>
-<script type="module" src="render.js?v=20261216-cup"></script>
+<script src="daten.js?v=20261218-festival"></script>
+<script src="bild.js?v=20261218-festival"></script>
+<script src="logik.js?v=20261218-festival"></script>
+<script src="musik.js?v=20261218-festival"></script>
+<script src="spiel.js?v=20261218-festival"></script>
+<script type="module" src="render.js?v=20261218-festival"></script>
 </body></html>
