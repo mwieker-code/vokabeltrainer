@@ -185,45 +185,125 @@ function aufloesen(w,x,z,r){
 const frei=(w,x,z,r)=>{const q=aufloesen(w,x,z,r);return Math.hypot(q.x-x,q.z-z)<1e-6;};
 
 /* ---------------- Kart ---------------- */
-function kart(x,z,h){return {x,z,h,v:0,lenk:0,boost:0,ladung:0,stoss:0,rad:0,drift:0,rutscht:false,y:0,luft:0,luftDauer:0,landung:false};}
-/* inp: gas 0..1, bremse 0..1, lenk -1..1 (+ = rechts), boost (true = jetzt zuenden) */
+const profiles={
+ easy:{steer:7,turn:.94,grip:1.26,slip:.54,assist:.135},
+ sport:{steer:9,turn:1,grip:1,slip:1,assist:0},
+ pro:{steer:14,turn:1.055,grip:.89,slip:1.17,assist:0}
+};
+const clamp=(v,l,h)=>Math.max(l,Math.min(h,v));
+function kart(x,z,h){return {x,z,h,v:0,lenk:0,boost:0,ladung:0,stoss:0,rad:0,drift:0,rutscht:false,y:0,luft:0,luftDauer:0,landung:false,
+ profile:'sport',wet:false,draft:0,charge:0,slip:0,roll:0,pitch:0,heave:0,spring:0,
+ wheels:[0,0,0,0],surface:'road',slideX:0,slideZ:0};}
+// Same road coordinates as the asphalt shader, in metres.
+function surface(x,z){
+ const dx=Math.abs(x-A*Math.round(x/A)),dz=Math.abs(z-A*Math.round(z/A));
+ const side=Math.min(dx,dz),along=Math.max(dx,dz);
+ if(along>10&&side>5.32)return 'grass';
+ if(along>7.5&&along<10)return 'stone';
+ return 'road';
+}
+function suspension(w,k,dt,accel){
+ const fx=Math.sin(k.h),fz=-Math.cos(k.h);
+ let total=0;
+ for(let i=0;i<4;i++){
+  const front=i<2?.82:-.85,side=i%2?.74:-.74;
+  const x=k.x+fx*front-fz*side,z=k.z+fz*front+fx*side;
+  const ground=surface(x,z);
+  let dy=ground==='grass'?.025+.019*Math.sin(x*11+z*13):ground==='stone'?.012*Math.sin((x+z)*24):0;
+  for(const bump of w.huckel||[]){
+   const d=bump.quer?Math.abs(z-bump.z):Math.abs(x-bump.x);
+   if(d<.72&&Math.abs(bump.quer?x-bump.x:z-bump.z)<H)dy+=.135*(1-d/.72);
+  }
+  const edge=Math.min(Math.abs(x-A*Math.round(x/A)),Math.abs(z-A*Math.round(z/A)));
+  if(edge>H-.56)dy+=.08*clamp((edge-H+.56)*3,0,1);
+  k.wheels[i]+=((k.luft?0:dy)-k.wheels[i])*Math.min(1,dt*34);
+  total+=k.wheels[i];
+ }
+ if(k.landung)k.spring=-1.24;
+ k.spring+=((total*.25-k.heave)*184-17*k.spring)*dt;
+ k.heave=clamp(k.heave+k.spring*dt,-.06,.15);
+ const roll=(k.wheels[1]+k.wheels[3]-k.wheels[0]-k.wheels[2])*.33+k.lenk*Math.min(1,Math.abs(k.v)/15)*.082;
+ const pitch=(k.wheels[0]+k.wheels[1]-k.wheels[2]-k.wheels[3])*.32+clamp(accel,-25,18)*.003;
+ k.roll+=(roll-k.roll)*Math.min(1,dt*8);
+ k.pitch+=(pitch-k.pitch)*Math.min(1,dt*10);
+}
 function fahren(w,k,inp,dt,andere){
- k.lenk+=((inp.lenk||0)-k.lenk)*Math.min(1,dt*9);
+ if(dt<=0)return k;
+ const p=profiles[k.profile]||profiles.sport,old=k.v;
+ k.surface=surface(k.x,k.z);
+ const road=k.surface==='grass'?.69:k.surface==='stone'?.91:1;
+ const grip=p.grip*road*(k.wet?.91:1);
+ const straight=Math.round(k.h/(Math.PI/2))*Math.PI/2;
+ const assist=!inp.lenk&&Math.abs(straight-k.h)<.3&&k.v>3?p.assist*(straight-k.h)*5:0;
+ k.lenk+=(clamp((inp.lenk||0)+assist,-1,1)-k.lenk)*Math.min(1,dt*p.steer);
  if(inp.boost&&k.ladung>0&&k.boost<=0){k.ladung--;k.boost=BOOST_ZEIT;k.geboostet=(k.geboostet||0)+1;}
- if(k.boost>0)k.boost=Math.max(0,k.boost-dt);
- const vmax=k.boost>0?VBOOST:VMAX*(inp.tempo||1),gas=inp.gas||0,br=inp.bremse||0;
+ k.boost=Math.max(0,k.boost-dt);
+ const ux=Math.sin(k.h),uz=-Math.cos(k.h);
+ let tow=0;
+ for(const o of andere||[]){
+  if(o===k||o.v<7||k.v<6||Math.cos(o.h-k.h)<.92)continue;
+  const dx=o.x-k.x,dz=o.z-k.z,gap=dx*ux+dz*uz,offset=Math.abs(dx*uz-dz*ux);
+  if(gap>2&&gap<15)tow=Math.max(tow,(1-gap/16)*Math.max(0,1-offset/2.1));
+ }
+ k.draft+=(tow-k.draft)*(1-Math.exp(-dt*3));
+ const vmax=(k.boost>0?VBOOST:VMAX*(inp.tempo||1)+k.draft*2.7)*(k.surface==='grass'?.73:1);
+ const gas=inp.gas||0,br=inp.bremse||0;
  let a=0;
  if(k.boost>0)a=16;
- else if(gas>0)a=k.v<0?20*gas:(k.v<vmax?gas*(4+8*(1-k.v/vmax)):0);
- if(br>0)a-=k.v>0.4?22*br:7*br;
- if(!gas&&!br&&k.boost<=0){const roll=2.5+0.015*k.v*k.v;if(Math.abs(k.v)<roll*dt)k.v=0;else a-=Math.sign(k.v)*roll;}
+ else if(gas>0)a=k.v<0?20*gas:(k.v<vmax?gas*(4+8*(1-k.v/vmax)+k.draft*2):0);
+ if(br>0)a-=k.v>0.4?22*br*Math.min(1,grip):7*br;
+ if(!gas&&!br&&k.boost<=0){const roll=2.5+.015*k.v*k.v;if(Math.abs(k.v)<roll*dt)k.v=0;else a-=Math.sign(k.v)*roll;}
  k.v+=a*dt;
- if(k.v>vmax&&k.boost<=0)k.v=Math.max(vmax,k.v-10*dt);
- k.v=Math.max(VRUECK,Math.min(k.v,VBOOST));
- const sp=Math.abs(k.v),greif=Math.min(1,sp/4)*(1-Math.min(0.42,Math.max(0,(sp-8)/24)));
- k.h=winkel(k.h+k.lenk*2.35*greif*(k.v<0?-1:1)*dt);
- const fx=Math.sin(k.h),fz=-Math.cos(k.h);
- const sx=k.x+fx*k.v*dt,sz=k.z+fz*k.v*dt;
+ if(k.v>vmax)k.v=Math.max(vmax,k.v-(k.surface==='grass'?14:10)*dt);
+ k.v=clamp(k.v,VRUECK,VBOOST);
+ const sp=Math.abs(k.v),greif=Math.min(1,sp/4)*(1-Math.min(.42,Math.max(0,(sp-8)/24)));
+ const demand=clamp((sp-8)/7,0,1);
+ const target=k.lenk*demand*.4*p.slip*(1+.35*br)/grip;
+ k.drift+=(clamp(target,-.67,.67)-k.drift)*Math.min(1,dt*(k.profile==='easy'?10:6));
+ k.slip=clamp(Math.abs(k.drift)*2.1+.2*br*demand,0,1);
+ k.rutscht=Math.abs(k.drift)>.16&&k.v>9&&!k.luft;
+ k.h=winkel(k.h+k.lenk*2.35*greif*p.turn*Math.min(1,grip+.05)*(k.luft?.5:1)*(k.v<0?-1:1)*dt);
+ // The body points into the corner while the tyres slide towards the outside.
+ const travel=k.h-k.drift*.42,fx=Math.sin(travel),fz=-Math.cos(travel);
+ const decay=Math.exp(-dt*8);
+ k.slideX*=decay;k.slideZ*=decay;
+ const vx=fx*k.v+k.slideX,vz=fz*k.v+k.slideZ;
+ const sx=k.x+vx*dt,sz=k.z+vz*dt;
  let q=aufloesen(w,sx,sz,R_KART);
- for(const o of andere||[]){if(o===k)continue;const dx=q.x-o.x,dz=q.z-o.z,d=Math.hypot(dx,dz),min=2*R_KART+0.1;
-  if(d<min&&d>1e-6){const p=(min-d)/2;q.x+=dx/d*p;q.z+=dz/d*p;o.x-=dx/d*p;o.z-=dz/d*p;q.stoss=true;}}
- if(q.stoss)q=aufloesen(w,q.x,q.z,R_KART);
- const mx=q.x-k.x,mz=q.z-k.z,soll=Math.abs(k.v*dt);
- k.stoss=0;
- if(soll>1e-6){
-  const vor=(mx*fx+mz*fz)/dt;
-  if(Math.hypot(mx,mz)<soll*0.6&&sp>3){k.stoss=sp;k.v=vor*0.35;}
-  else k.v=Math.sign(k.v)*Math.min(Math.abs(k.v),Math.abs(vor)+0.01);
+ for(const o of andere||[]){
+  if(o===k)continue;
+  const dx=q.x-o.x,dz=q.z-o.z,d=Math.hypot(dx,dz),min=2*R_KART+.1;
+  if(d<min&&d>1e-6){
+   const push=(min-d)/2;
+   q.x+=dx/d*push;q.z+=dz/d*push;
+   const safe=aufloesen(w,o.x-dx/d*push,o.z-dz/d*push,R_KART);
+   o.x=safe.x;o.z=safe.z;
+   q=aufloesen(w,q.x,q.z,R_KART);
+  }
  }
- k.x=q.x;k.z=q.z;k.rad+=k.v*dt/0.28;
- /* Driften (nur fuers Auge): das Heck schwenkt in schnellen Kurven aus */
- const ziel=k.lenk*Math.min(1,Math.max(0,(Math.abs(k.v)-8)/7))*0.38;
- k.drift+=(ziel-k.drift)*Math.min(1,dt*6);k.rutscht=Math.abs(k.drift)>0.16&&Math.abs(k.v)>9;
+ const nx=q.x-sx,nz=q.z-sz,depth=Math.hypot(nx,nz);
+ k.stoss=0;
+ if(depth>1e-6){
+  const impact=Math.max(0,-(vx*nx+vz*nz)/depth);
+  const impulse=1.15*impact/depth;
+  const tx=vx+nx*impulse,tz=vz+nz*impulse;
+  k.v=clamp(tx*fx+tz*fz,VRUECK,VBOOST);
+  k.slideX=clamp(tx-k.v*fx,-7,7);k.slideZ=clamp(tz-k.v*fz,-7,7);
+  k.stoss=impact>2?impact:0;
+ }
+ k.prevX=k.x;k.prevZ=k.z;
+ k.x=q.x;k.z=q.z;k.rad+=k.v*dt/.28;
+ if(k.stoss>3)k.charge=0;
+ else if(k.rutscht&&k.ladung<3&&k.boost<=0){
+  k.charge+=dt*k.slip*1.35;
+  if(k.charge>=1){k.charge-=1;k.ladung++;k.driftWins=(k.driftWins||0)+1;}
+ }
  /* Bodenwelle: kurzer Sprung */
  k.landung=false;
  if(k.luft>0){k.luft=Math.max(0,k.luft-dt);const f=1-k.luft/k.luftDauer;k.y=4*k.sprungH*f*(1-f);if(k.luft===0){k.y=0;k.landung=true;}}
  else for(const hb of w.huckel||[]){const d=hb.quer?Math.abs(k.z-hb.z):Math.abs(k.x-hb.x),q2=hb.quer?Math.abs(k.x-hb.x):Math.abs(k.z-hb.z);
   if(d<0.5&&q2<H&&Math.abs(k.v)>6){k.luftDauer=k.luft=Math.min(0.55,0.12+Math.abs(k.v)*0.022);k.sprungH=Math.min(0.75,Math.abs(k.v)*0.032);k.springt=(k.springt||0)+1;break;}}
+ suspension(w,k,dt,(k.v-old)/dt);
  return k;
 }
 
@@ -427,7 +507,14 @@ function navSchritt(w,nav,k,dt){
   }
   /* Ziel erreicht? */
   const z=nav.ziel;
-  if(o.kante===z.kante){const zx=z.x,zz=z.z,d=w.kanten[z.kante].quer?Math.abs(k.z-zz):Math.abs(k.x-zx);if(d<2.2){nav.fertig=true;ev.push({art:'ziel'});}}
+  if(o.kante===z.kante){
+   const axis=w.kanten[z.kante].quer?'z':'x';
+   const now=k[axis]-z[axis],before=(axis==='x'?k.prevX:k.prevZ)-z[axis];
+   if(now===0||before*now<=0){
+    nav.fertig=true;
+    ev.push({art:'ziel',fraction:before===now?1:before/(before-now)});
+   }
+  }
  }
  return ev;
 }
@@ -487,7 +574,7 @@ function autopilot(w,nav,k){
  if(nav.gerade.von!==P[0]||nav.gerade.nach!==P[1]){/* wenden */
   const b=w.knoten[P[1]],c=P[2]!=null?w.knoten[P[2]]:null;
   if(c&&Math.hypot(b.x-k.x,b.z-k.z)<9){zx=c.x;zz=c.z;}else if(!c&&P.length===2){zx=nav.ziel.x;zz=nav.ziel.z;}else{zx=b.x;zz=b.z;}
- }else if(P.length===2){zx=nav.ziel.x;zz=nav.ziel.z;}
+ }else if(P.length===2){const b=w.knoten[P[1]];zx=b.x;zz=b.z;}
  else{
   const a=w.knoten[P[0]],b=w.knoten[P[1]],c=w.knoten[P[2]];
   const dIn=richtung(a,b),dOut=richtung(b,c);
@@ -502,7 +589,8 @@ function autopilot(w,nav,k){
   else{zx=c.x+DX[(dOut+3)%4]*2.2;zz=c.z+DZ[(dOut+3)%4]*2.2;}
  }
  const soll=Math.atan2(zx-k.x,-(zz-k.z)),diff=winkel(soll-k.h);
- const bremsen=Math.abs(diff)>0.7&&k.v>7;
+ const corner=P.length>2&&Math.hypot(w.knoten[P[1]].x-k.x,w.knoten[P[1]].z-k.z)<18;
+ const bremsen=(corner&&k.v>(k.wet?8:10))||(Math.abs(diff)>0.7&&k.v>7);
  return {lenk:Math.max(-1,Math.min(1,diff*2.2)),gas:bremsen?0:(Math.abs(diff)>1.2?0.5:1),bremse:bremsen?0.8:0};
 }
 

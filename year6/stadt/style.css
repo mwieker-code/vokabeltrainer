@@ -374,3 +374,36 @@ body.co .wende .k-text::before{color:#8f2329}
 #roles{margin:0 0 10px}
 @media(min-width:621px) and (max-width:760px){#champ .vs{display:none}}
 @media(max-width:420px){#champ .m-name{font-size:16px;overflow-wrap:anywhere}#champ svg{width:37px}.co-panel span{flex-basis:100%}}
+
+/* Driving and replay controls */
+.handling,.cameraChoice{display:flex;gap:8px;margin:12px 0}
+.handling label,.cameraChoice label{flex:1;min-width:0;background:#0b1c36;padding:13px 6px;border-radius:12px;text-align:center;text-indent:0;margin:0;cursor:pointer}
+.handling label:has(:checked),.cameraChoice label:has(:checked){outline:2px solid #ffce55;background:#ffce5519;color:#ffdc7d}
+.handling small{display:block;color:#d4dfef;margin-top:3px}
+.handling input,.cameraChoice input,.rumble input{accent-color:#ffce55}
+.rumble{font-weight:600;font-size:15px}
+.driveInfo{position:absolute;bottom:15px;left:50%;transform:translateX(-50%);background:#09162aee;color:#fff;border-radius:9px;padding:6px 12px 10px;overflow:hidden;font:italic 900 13px system-ui;text-transform:uppercase;white-space:nowrap;pointer-events:none}
+.driveInfo i{position:absolute;bottom:0;left:0;right:0;height:5px;background:#67ffdf;transform-origin:left;transform:scaleX(var(--energy))}
+.split .driveInfo,.beruehrung .driveInfo{bottom:83px}
+.beruehrung .driveInfo{bottom:154px}
+#review{position:absolute;inset:0;pointer-events:none;color:white;text-align:center;background:linear-gradient(#04122cbb,transparent 22% 76%,#04122cbb);box-shadow:inset 0 7px #ffcd52}
+#review strong,#review output{display:block;margin:23px auto 0;font:italic 900 22px system-ui;letter-spacing:.14em;text-shadow:0 2px 6px #041327}
+#review output{font-size:17px;color:#ffda76;margin-top:3px;font-variant-numeric:tabular-nums}
+#review>div{pointer-events:auto;position:absolute;bottom:max(15px,env(safe-area-inset-bottom));width:100%;display:flex;gap:8px;justify-content:center}
+#review button{border:1px solid #ffffff44;background:#0a1a34ec;border-radius:12px;padding:11px 15px;color:white;font:800 15px system-ui}
+#review .primaer,#filmActions #photo{background:#ffcf56;color:#10203a}
+body.review #stage>:not(#welt):not(#review){display:none!important}
+.tech{font-weight:700;font-size:14px}
+@media(max-width:680px){
+ .handling label,.cameraChoice label{font-size:13px;padding:8px 2px}
+ .handling input,.cameraChoice input{display:block;margin:auto}
+ .handling small{font-size:11px}
+ .driveInfo{bottom:69px;font-size:11px}
+ #review button{font-size:13px;padding:10px}
+}
+.inside .tacho{display:none}
+body.split .inside .status{max-width:calc(100% - 14px)}
+body.split .inside .status span{font-size:13px;padding:4px 7px}
+body.split .inside .driveInfo{left:10px;transform:none;bottom:60px}
+body.split.beruehrung .inside .driveInfo{bottom:141px}
+@media(min-width:681px){body:not(.split) .inside .driveInfo{right:12px;left:auto;transform:none}}

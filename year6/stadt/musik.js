@@ -91,7 +91,7 @@ function leise(ja){if(!ac)return;const t=ac.currentTime;master.gain.cancelSchedu
 /* ---------------- Motoren ---------------- */
 function toene(){try{const p=JSON.parse(localStorage.getItem('vt:feedback:v1'));return !p||p.sound!==false;}catch(e){return true;}}
 const MOTOR=[null,null];
-function motor(i,tempo,gas,boost,split,vorbei=0){
+function motor(i,tempo,gas,boost,split,vorbei=0,kart={},rival=0,doppler=0,otherSpeed=0){
  if(!bereit())return;
  const t=ac.currentTime;
  if(i===0){
@@ -129,10 +129,35 @@ function motor(i,tempo,gas,boost,split,vorbei=0){
   if(!split&&ac.createStereoPanner){
    m.pan=ac.createStereoPanner();m.passGain.connect(m.pan);m.pan.connect(out);
   }else m.passGain.connect(out);
+  // Separate tyre bed, transmission whine and passing opponent.
+  m.road=ac.createBiquadFilter();m.road.type='bandpass';
+  m.rolling=ac.createGain();m.rolling.gain.value=0;
+  m.wind.connect(m.road);m.road.connect(m.rolling);m.rolling.connect(out);
+  m.gear=ac.createOscillator();m.gear.type='sine';
+  m.whine=ac.createGain();m.whine.gain.value=0;
+  m.gear.connect(m.whine);m.whine.connect(out);m.gear.start();
+  if(ac.createStereoPanner){
+   m.rival=ac.createStereoPanner();m.rivalGain=ac.createGain();m.rivalGain.gain.value=0;
+   m.other=ac.createOscillator();m.other.type='triangle';m.other.start();
+   m.other.connect(m.rivalGain);m.rivalGain.connect(m.rival);m.rival.connect(fx);
+  }
   m.wind.start(t,i*0.43);m.o1.start(t);m.o2.start(t);
  }
  const v=Math.abs(tempo||0),last=boost?1:gas||0;
- const f=32+v*3.65+last*10+i*1.6+Math.sin(t*21)*0.85;
+ const spin=kart.luft?8:0;
+ const f=32+v*3.65+last*10+i*1.6+spin+Math.sin(t*21)*.85;
+ const ground=kart.surface,stone=ground==='stone',grass=ground==='grass';
+ m.gear.frequency.setTargetAtTime(f*5.93,t,.045);
+ m.whine.gain.setTargetAtTime(Math.min(1,v/16)*(boost?.023:.007+last*.005),t,.05);
+ m.road.frequency.setTargetAtTime(stone?390:grass?820:kart.wet?2250:530,t,.05);
+ m.road.Q.value=stone?2:.76;
+ const texture=stone?.14+.064*Math.sin(kart.rad*5):grass?.135:kart.wet?.055:.023;
+ m.rolling.gain.setTargetAtTime(kart.luft?0:Math.min(1,v/12)*texture,t,stone?.006:.055);
+ if(m.rival){
+  m.other.frequency.setTargetAtTime((76+Math.abs(otherSpeed)*6.5)*343/(343-doppler),t,.038);
+  m.rival.pan.setTargetAtTime(Math.sign(rival)*.86,t,.07);
+  m.rivalGain.gain.setTargetAtTime(Math.abs(rival)*.075,t,.07);
+ }
  m.o1.frequency.setTargetAtTime(f,t,0.075);
  m.o2.frequency.setTargetAtTime(f*3.014,t,0.09);
  m.f.frequency.setTargetAtTime(195+v*21+last*360,t,0.07);
@@ -154,7 +179,7 @@ function reifen(i,staerke){
  const t=ac.currentTime;r.g.gain.setTargetAtTime(staerke?0.09*staerke:0,t,0.05);r.f.frequency.setTargetAtTime(2100+staerke*500,t,0.1);
 }
 function motorAus(){for(let i=0;i<2;i++){const r=REIFEN[i];if(r){try{r.g.gain.setTargetAtTime(0,ac.currentTime,0.05);r.s.stop(ac.currentTime+0.3);}catch(e){}REIFEN[i]=null;}}
- for(let i=0;i<2;i++){const m=MOTOR[i];if(!m)continue;try{const t=ac.currentTime;m.g.gain.setTargetAtTime(0,t,0.05);m.pegel.gain.setTargetAtTime(0,t,0.05);m.passGain.gain.setTargetAtTime(0,t,0.05);m.wind.stop(t+0.4);m.o1.stop(t+0.4);m.o2.stop(t+0.4);}catch(e){}MOTOR[i]=null;}}
+ for(let i=0;i<2;i++){const m=MOTOR[i];if(!m)continue;try{const t=ac.currentTime;m.g.gain.setTargetAtTime(0,t,0.05);m.pegel.gain.setTargetAtTime(0,t,0.05);m.passGain.gain.setTargetAtTime(0,t,0.05);m.rolling.gain.setTargetAtTime(0,t,.05);m.whine.gain.setTargetAtTime(0,t,.05);m.rivalGain?.gain.setTargetAtTime(0,t,.05);m.gear.stop(t+.4);m.other?.stop(t+.4);m.wind.stop(t+0.4);m.o1.stop(t+0.4);m.o2.stop(t+0.4);}catch(e){}MOTOR[i]=null;}}
 
 /* ---------------- Geraeusche ---------------- */
 function piep(t,f1,f2,dauer,typ,laut){const o=ac.createOscillator(),g=ac.createGain();o.type=typ;o.frequency.setValueAtTime(f1,t);o.frequency.exponentialRampToValueAtTime(f2,t+dauer*0.85);

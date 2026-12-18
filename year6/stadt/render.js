@@ -398,6 +398,18 @@ export function init(canvas,welt,opts={}){
    float edge=smoothstep(5.96,7.,across);
    diffuseColor.rgb*=1.-lane*(.19*wear+.47*edge);
    diffuseColor.rgb*=.87+.28*texture2D(map,world*.027).r;
+   if(along>7.5&&along<10.){
+    vec2 blocks=world*vec2(2.6,4.2);
+    blocks.x+=.5*mod(floor(blocks.y),2.);
+    vec2 grout=abs(fract(blocks)-.5);
+    float joint=smoothstep(.38,.49,max(grout.x,grout.y));
+    float stone=fract(sin(dot(floor(blocks),vec2(54.29,17.1)))*36129.);
+    float fade=1.-smoothstep(12.,32.,distance(cameraPosition.xz,world));
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.17,.142,.135)*(.78+stone*.45-joint*.55),fade);
+   }
+   if(along>10.&&across>5.32){
+    diffuseColor.rgb=vec3(.137,.234,.058)*(.41+5.*texture2D(map,world*.45).g);
+   }
   `);
   if(night){
    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
@@ -1787,16 +1799,80 @@ export function init(canvas,welt,opts={}){
  const finish=schoen&&!opts.mobil&&renderer.extensions.has('EXT_color_buffer_float')?finishLine():null;
  const KART=[kart('#FF382A',1),kart('#168AFF',2)];
  KART.forEach(k=>k.visible=false);
+ // A camera-relative 3D steering assembly. Reuse it for each viewport.
+ const cockpit=new THREE.Group(),wheel=new THREE.Group();
+ scene.add(cockpit);cockpit.add(wheel);cockpit.visible=false;
+ const rubber=new THREE.MeshPhongMaterial({color:0x151c29,shininess:27,specular:0x566270});
+ const metal=new THREE.MeshPhongMaterial({color:0x93a1ae,shininess:88});
+ const glove=new THREE.MeshPhongMaterial({color:0xff3635,shininess:30,emissive:0x290404});
+ const thread=new THREE.MeshBasicMaterial({color:0xffce56});
+ const white=new THREE.MeshBasicMaterial({color:0xf2f9ff});
+ const rim=new THREE.TorusGeometry(.29,.031,14,64);
+ teil(wheel,rim,rubber,0,0,0,1,.95,1);
+ teil(wheel,new THREE.TorusGeometry(.29,.032,12,8,.106),thread,0,0,0,1,.95,1,0,0,1.518);
+ for(const side of [-1,1]){
+  teil(wheel,GB,metal,side*.15,0,0,.26,.061,.024,0,0,.11*side);
+  teil(wheel,GB,rubber,side*.16,0,.018,.105,.047,.02);
+  for(let j=0;j<2;j++)teil(wheel,GS,j?white:thread,side*(.14+.036*j),0,.031,.011,.011,.007);
+  // Tapered forearm, cuff, glove and fingers wrapped around the rim.
+  teil(wheel,GK,rubber,side*.379,-.19,.139,.073,.142,.077,-.46,0,.4*side);
+  teil(wheel,GB,glove,side*.328,-.084,.082,.143,.092,.13,-.41,0,.38*side);
+  teil(wheel,GB,white,side*.332,-.094,.088,.145,.012,.132,-.41,0,.38*side);
+  teil(wheel,GS,glove,side*.302,.012,.033,.074,.105,.068,0,0,-.08*side);
+  for(let j=0;j<4;j++){
+   const h=.085-j*.038;
+   teil(wheel,GK,glove,side*(.3-h*h*1.6),h,-.012,.03,.046,.023,0,0,Math.PI/2);
+   teil(wheel,GS,rubber,side*.318,h,.081,.033,.015,.013);
+  }
+  teil(wheel,GK,glove,side*.247,.029,.054,.03,.043,.031,0,0,side*.61);
+  for(let j=0;j<3;j++)teil(wheel,GB,white,side*.296,.01-j*.018,.099,.045,.006,.003,0,0,side*.3);
+  teil(cockpit,GB,glove,side*.54,-.58,-.91,.37,.11,.58,.21,side*.3,.14*side);
+ }
+ teil(wheel,GB,rubber,0,-.14,0,.08,.24,.046);
+ teil(wheel,GB,rubber,0,0,.02,.22,.123,.062);
+ teil(wheel,GB,metal,0,0,.055,.175,.094,.01);
+ const dash=leinwand(320,148,()=>{});
+ dash.wrapS=dash.wrapT=THREE.ClampToEdgeWrapping;
+ const face=new THREE.MeshBasicMaterial({map:dash});
+ teil(wheel,V.ebene,face,0,0,.062,.166,.083,1);
+ let dashKey='';
+ function cabin(v,st){
+  cockpit.visible=v.cockpit!=null;
+  KART.forEach((g,i)=>{g.userData.k.visible=i!==v.cockpit;});
+  if(!cockpit.visible)return;
+  const k=st.karts[v.cockpit],blue=v.cockpit===1;
+  cockpit.position.copy(camera.position);cockpit.quaternion.copy(camera.quaternion);
+  const height=Math.tan(camera.fov*Math.PI/360);
+  const scale=Math.min(1,camera.aspect*1.18)*height/.72;
+  cockpit.scale.setScalar(scale);
+  wheel.position.set(0,-height*.592/scale,-.83/scale);
+  wheel.rotation.set(-.19,0,-k.lenk*.8+k.drift*.27);
+  glove.color.set(blue?0x197afa:0xfb342e);glove.emissive.set(blue?0x051946:0x410605);
+  const speed=Math.round(Math.abs(k.v)*3.6),key=speed+':'+k.ladung+':'+(k.boost>0);
+  if(key!==dashKey){
+   dashKey=key;
+   const ctx=dash.image.getContext('2d');
+   ctx.fillStyle='#061320';ctx.fillRect(0,0,320,148);
+   ctx.font='italic 900 93px Arial';ctx.fillStyle=k.boost>0?'#64f8ff':'#fff';ctx.fillText(String(speed),25,119);
+   ctx.font='bold 31px Arial';ctx.fillText('km/h',181,116);
+   for(let j=0;j<12;j++){ctx.fillStyle=j<speed/7?(j<8?'#62f9bf':'#ffb146'):'#29394c';ctx.fillRect(10+j*25,10,20,16);}
+   for(let j=0;j<3;j++){ctx.fillStyle=j<k.ladung?'#ffcd49':'#334456';ctx.fillRect(180+j*35,50,27,17);}
+   dash.needsUpdate=true;
+  }
+ }
  function kartSetzen(m,s,t){
   const u=m.userData;m.visible=true;m.position.set(s.x,s.y||0,s.z);m.rotation.y=-(s.h+(s.drift||0));
-  u.raeder.forEach(r=>r.rotation.x=-(s.rad||0));
-  u.lenk.forEach(h=>h.rotation.y=-(s.lenk||0)*0.45);
-  u.k.rotation.z=-(s.lenk||0)*Math.min(1,Math.abs(s.v||0)/14)*0.06;
-  u.k.rotation.x=(s.stoss?0.05:0)+Math.sin(t*30)*0.004*Math.min(1,Math.abs(s.v||0)/5)-((s.luft||0)>0?0.1:0);
-  u.k.position.y=Math.abs(Math.sin(t*22))*0.012*Math.min(1,Math.abs(s.v||0)/6);
+  u.raeder.forEach((r,i)=>{
+   r.rotation.x=-(s.rad||0);
+   r.parent.position.y=.27+(s.wheels?.[i]||0);
+  });
+  u.lenk.forEach(h=>h.rotation.y=-(s.lenk||0)*.45+(s.drift||0)*.6);
+  u.k.rotation.z=s.roll||0;
+  u.k.rotation.x=(s.pitch||0)+((s.luft||0)>0?.12*(2*s.luft/s.luftDauer-1):0);
+  u.k.position.y=s.heave||0;
   u.helm.rotation.y=-(s.lenk||0)*0.32;
   u.helm.rotation.z=-(s.lenk||0)*Math.min(1,Math.abs(s.v)/14)*0.18;
-  u.k.rotation.x+=s.bremst&&s.v>0?0.035:s.boost>0?-0.025:0;
+
   u.reflex.visible=s.boost>0&&!s.luft;
   u.flamme.visible=(s.boost||0)>0;if(u.flamme.visible){u.flamme.scale.z=0.88+0.18*Math.sin(t*46);}
   u.licht.color.set(s.bremst?'#FFB298':'#ff2521').multiplyScalar(s.bremst?2:1.38);
@@ -1951,15 +2027,18 @@ export function init(canvas,welt,opts={}){
    airship.rotation.z=.046*Math.sin(phase*1.8);
    airship.material.emissive.setScalar(night?.05+.038*Math.cos(phase*6):.016);
   });
-  leuteSchritt(dt,t);
+  if(!st.replay)leuteSchritt(dt,t);
   /* Ampeln: Nord-Sued und Ost-West wechseln sich ab */
   const zyk=t%16,ns=zyk<6?'g':zyk<8?'y':zyk<14?'r':'r',ew=zyk<6?'r':zyk<8?'r':zyk<14?'g':'y';
   for(const a of ['ns','ew'])for(const f of ['r','y','g']){const m=LM[a+f];if(m)m.color.set((a==='ns'?ns:ew)===f?LF[f]:'#2A2A2A');}
   blinkMat.color.set(Math.sin(t*4)>0?'#FFB020':'#6A4A10');
   /* Start-Ampel */
   const cd=st.countdown;startLichter.forEach((m,i)=>m.color.set(cd==null?(st.laeuft?'#30D158':'#331111'):cd<=0?'#30D158':(3-cd)>=i?'#FF3B30':'#331111'));
-  KART.forEach((m,i)=>{const s=st.karts&&st.karts[i];if(!s){m.visible=false;return;}kartSetzen(m,s,t);spuren(i,s,dt);});
-  partikelSchritt(dt);
+  cockpit.visible=false;
+  KART.forEach((m,i)=>{m.userData.k.visible=true;const s=st.karts&&st.karts[i];if(!s){m.visible=false;return;}kartSetzen(m,s,t);if(!st.replay)spuren(i,s,dt);});
+  if(st.replay){
+   ptGeo.setDrawRange(0,0);rauch.forEach(r=>r.visible=false);
+  }else partikelSchritt(dt);
   const arrow=i=>{
    const p=st.arrows?st.arrows[i]:st.pfeil;
    PFEIL.visible=!!p;
@@ -1973,7 +2052,10 @@ export function init(canvas,welt,opts={}){
     kamera(v,(w/2)/h);
     KART.forEach(m=>{m.userData.marke.visible=false;});
     PFEIL.visible=false;
+    cockpit.visible=false;
+    KART.forEach(m=>{m.userData.k.visible=true;});
     wetPass(true);
+    cabin(v,st);
     arrow(i);
     KART.forEach((m,j)=>{m.userData.marke.visible=j!==i;});
     renderer.setViewport(i*w/2,0,w/2,h);renderer.setScissor(i*w/2,0,w/2,h);
@@ -1982,7 +2064,7 @@ export function init(canvas,welt,opts={}){
    renderer.setScissorTest(false);renderer.setViewport(0,0,w,h);return;
   }
   KART.forEach(m=>{m.userData.marke.visible=false;});
-  if(views[0]){kamera(views[0],w/h);PFEIL.visible=false;wetPass();arrow(0);if(finish)finish.draw(st.karts?.[0]);else renderer.render(scene,camera);}
+  if(views[0]){kamera(views[0],w/h);PFEIL.visible=false;wetPass();cabin(views[0],st);arrow(0);if(finish)finish.draw(st.karts?.[0]);else renderer.render(scene,camera);}
  }
  function weg(){mirror?.dispose();finish?.dispose();umgebung.dispose();rauchMat.dispose();sonne.shadow.dispose();scene.traverse(o=>{if(o.geometry)o.geometry.dispose();const m=o.material;(Array.isArray(m)?m:m?[m]:[]).forEach(x=>{if(x.map)x.map.dispose();x.emissiveMap?.dispose();x.dispose();});});renderer.dispose();}
  return {frame,resize,strecke,renderer,weg,partikel,atlas:{genutzt:AG.y+AG.zeile,hoehe:AG.c.height}};

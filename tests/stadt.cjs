@@ -269,4 +269,62 @@ S.menu();ok(!d.getElementById('menu').hidden&&/Best: /.test(d.querySelector('[da
  S.start('rennen');ok(!G.match&&!G.co&&G.spieler.length===1,'Einzelrennen nach dem Turnier');S.menu();
 }
 
+/* Driving model, timed launch, rumble and replay isolation. */
+{
+ const flat={kisten:[],kreise:[],huckel:[]};
+ const car=(profile='sport',wet=false)=>Object.assign(L.kart(0,30,0),{profile,wet,v:15});
+ const bend=k=>{for(let i=0;i<16;i++)L.fahren(flat,k,{gas:1,lenk:1},.016,[k]);return k;};
+ const easy=bend(car('easy')),sport=bend(car()),pro=bend(car('pro')),rain=bend(car('sport',true));
+ ok(easy.slip<sport.slip&&sport.slip<pro.slip,'Easy, Sport, Pro mit verschiedenem Schlupf');
+ ok(rain.slip>sport.slip&&Math.abs(rain.x-sport.x)>.01,'Naesse veraendert die Fahrspur');
+ ok(sport.roll>0&&sport.pitch>0,'Aufbau rollt und nickt unter Last');
+ const drift=car('pro',true);
+ for(let i=0;i<100;i++){
+  drift.x=0;drift.z=25;
+  L.fahren(flat,drift,{gas:1,lenk:1},.016,[drift]);
+ }
+ ok(drift.ladung>0&&drift.driftWins>0,'Anhaltender Drift laedt Turbo');
+ const back=car(),front=car();front.z-=6;
+ for(let i=0;i<60;i++){
+  L.fahren(flat,front,{gas:1},.016,[back,front]);L.fahren(flat,back,{gas:1},.016,[back,front]);
+ }
+ ok(back.v>front.v&&back.draft>.4&&front.draft===0,'Windschatten nur hinter dem Rivalen');
+ const curb=car();curb.x=5.94;L.fahren(flat,curb,{gas:1},.016);
+ ok(curb.surface==='grass'&&curb.wheels[1]>curb.wheels[0],'Randstreifen und getrennte Federung');
+ const paving=car();paving.z=9;L.fahren(flat,paving,{},.016);
+ ok(paving.surface==='stone','Pflaster beim Kreuzungsbereich');
+ const wall={...flat,kisten:[{x1:1.04,x2:3,z1:20,z2:40}]};
+ const hit=car(),glance=car();hit.h=Math.PI/2;glance.h=.32;
+ L.fahren(wall,hit,{},.02);L.fahren(wall,glance,{},.02);
+ ok(hit.stoss>10&&hit.v<0&&glance.v>10&&glance.z<30,'Rueckstoss und seitliches Abgleiten');
+ ok(d.querySelector('[name=profile]:checked').value==='sport','Sport ist Standard');
+ const launch=early=>{
+  S.start('rennen',{seed:5,streckeSeed:7});S.vorschauEnde();
+  lauf(58,()=>({gas:early?1:0}));lauf(4,()=>({gas:1}));
+  return G.spieler[0];
+ };
+ ok(!launch(true).launch,'Kein Bonus bei dauerhaftem Gas');
+ const signals=[];
+ FAKE[0].vibrationActuator={playEffect:(type,data)=>signals.push(data)};
+ S.padQuelle(()=>[FAKE[0]]);S.padTick();
+ const driver=launch(false);
+ ok(driver.launch&&driver.kart.boost>0,'Gas kurz vor GO bringt Startbonus');
+ ok(signals.length===1&&signals[0].strongMagnitude>0,'Controller erhaelt Startimpuls');
+ S.padQuelle(()=>[]);S.padTick();driver.kart.v=10;
+ S.navEreignisse(driver,[{art:'richtig'}]);
+ ok(driver.corners===1&&driver.kart.charge>=.5,'Saubere Kurve bringt Zusatzenergie');
+ S.navEreignisse(driver,[{art:'falsch'},{art:'richtig'}]);
+ ok(driver.corners===1,'Nach Fehler kein Kurvenbonus');
+ const pose=G.film[0].karts[0];driver.kart.wheels[0]=.9;
+ ok(pose.wheels[0]!==.9,'Replay speichert unabhaengige Radpositionen');
+ const z=G.strecke.ziel,k=L.kart(z.x,z.z,0),axis=S.welt.kanten[z.kante].quer?'z':'x';
+ k[axis]-=.5;k.prevX=k.x;k.prevZ=k.z;
+ const nav=L.navigator(S.welt,G.strecke);nav.gerade={von:z.von,nach:z.nach};
+ L.navSchritt(S.welt,nav,k,.016);ok(!nav.fertig,'Keine Wertung vor der Ziellinie');
+ k[axis]+=1;
+ const goal=L.navSchritt(S.welt,nav,k,.016).find(e=>e.art==='ziel');
+ ok(goal&&Math.abs(goal.fraction-.5)<1e-6,'Zielzeit zwischen zwei Simulationsschritten');
+ S.menu();
+}
+
 console.log('stadt: '+checks+' Pruefungen bestanden');

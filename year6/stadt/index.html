@@ -5,12 +5,12 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Basecamp">
 <meta name="theme-color" content="#0D1017"><title>Town Race · Year 6</title>
-<link rel="stylesheet" href="../../assets/fonts.css?v=2"><link rel="stylesheet" href="style.css?v=20261218-festival">
+<link rel="stylesheet" href="../../assets/fonts.css?v=2"><link rel="stylesheet" href="style.css?v=20261218-handling">
 </head><body><main class="stadt">
 <section id="menu">
  <header><a href="../games/">← Games</a><span>TOWN RACE · YEAR 6</span></header>
  <div class="held">
-  <img src="start.webp?v=20261218-festival" width="1440" height="630" alt="">
+  <img src="start.webp?v=20261218-handling" width="1440" height="630" alt="">
   <div class="held-text"><p class="marke">Hilltop Town</p><h1>Town Race</h1>
   <p class="lead">Listen to the navigator and race through town. Can you reach the finish without a wrong turn?</p></div>
  </div>
@@ -48,6 +48,18 @@
   </button>
  </div>
 
+ <h2>Driving style</h2>
+ <fieldset class="handling"><legend>Handling</legend>
+  <label><input type="radio" name="profile" value="easy"><b>Easy</b><small>Steering help · extra grip</small></label>
+  <label><input type="radio" name="profile" value="sport" checked><b>Sport</b><small>Balanced · drift boost</small></label>
+  <label><input type="radio" name="profile" value="pro"><b>Pro</b><small>Direct steering · more slip</small></label>
+ </fieldset>
+ <fieldset class="cameraChoice"><legend>Camera</legend>
+  <label><input type="radio" name="view" value="chase" checked>Chase</label>
+  <label><input type="radio" name="view" value="low">Low</label>
+  <label><input type="radio" name="view" value="cockpit">Cockpit</label>
+ </fieldset>
+ <label class="rumble"><input type="checkbox" id="vibration" checked> Controller vibration when supported</label>
  <h2>Settings</h2>
  <div class="einstellungen">
   <fieldset><legend>Players</legend>
@@ -87,7 +99,11 @@
   <li><b>Keyboard, one player:</b> W A S D or arrow keys, Space = turbo, R = hear the directions again, Esc = pause, M = map (free drive).</li>
   <li><b>Keyboard, two teams:</b> Team 1: W A S D, E = turbo, Q = directions again. Team 2: arrow keys, Enter = turbo, Backspace = directions again.</li>
   <li><b>Phone, tablet, whiteboard:</b> the buttons on the screen. Tip: switch on <i>easy driving</i>.</li>
-  <li><b>Turbo:</b> every right turn gives you one turbo (⚡, up to three).</li>
+  <li><b>Change camera</b> with C (team 2 uses V), the right stick button or the pause menu.</li>
+  <li><b>Perfect Start</b> · Press the accelerator just as GO appears for a short boost.</li>
+  <li><b>Perfect Corner</b> · Take the correct turn at speed without a crash or a slide for extra energy.</li>
+  <li><b>Drift Boost</b> · Slide through fast bends to fill the bar. Follow closely behind a moving rival for a slipstream.</li>
+  <li><b>Turbo:</b> every correct turn gives you one turbo (⚡, up to three).</li>
  </ul>
 </section>
 
@@ -115,6 +131,7 @@
  <canvas id="welt" aria-label="Town Race 3D"></canvas>
  <div id="halb0" class="halb">
   <div class="karte" aria-live="polite"><div class="k-kopf"><span class="k-team"></span><button class="k-hoer" type="button" data-hoer="0" aria-label="Hear the directions again">🔊</button></div><p class="k-text" lang="en"></p></div>
+  <div class="driveInfo" hidden><span></span><i></i></div>
   <div class="tempo" aria-hidden="true"></div>
   <div class="tacho" aria-hidden="true"><b>0</b> km/h</div>
   <div class="status"><span class="s-platz" hidden></span><span class="s-zeit">0:00.0</span><span class="s-fehler" title="wrong turns">✗ 0</span><span class="s-turbo" title="turbo">⚡</span></div>
@@ -125,6 +142,7 @@
  </div>
  <div id="halb1" class="halb">
   <div class="karte" aria-live="polite"><div class="k-kopf"><span class="k-team"></span><button class="k-hoer" type="button" data-hoer="1" aria-label="Hear the directions again">🔊</button></div><p class="k-text" lang="en"></p></div>
+  <div class="driveInfo" hidden><span></span><i></i></div>
   <div class="tempo" aria-hidden="true"></div>
   <div class="tacho" aria-hidden="true"><b>0</b> km/h</div>
   <div class="status"><span class="s-platz" hidden></span><span class="s-zeit">0:00.0</span><span class="s-fehler" title="wrong turns">✗ 0</span><span class="s-turbo" title="turbo">⚡</span></div>
@@ -135,6 +153,10 @@
  </div>
  <div id="frei" class="frei-hud" hidden><p id="freiOrt" lang="en"></p><canvas id="mini" width="220" height="180" aria-hidden="true"></canvas></div>
  <div id="duelBar" hidden><span id="redTeam"></span><b id="redScore"></b><strong id="round"></strong><b id="blueScore"></b><span id="blueTeam"></span></div>
+ <div id="review" hidden>
+  <strong id="reviewTitle"></strong><output id="reviewClock"></output>
+  <div><button id="reviewAngle">Camera</button><button id="speedSelect">1×</button><button id="reviewDone" class="primaer">Results</button></div>
+ </div>
  <div id="countdown" hidden></div>
  <button id="vorschauHinweis" type="button" hidden>Skip ▶ <small>(✕ / A / Space)</small></button>
  <div class="oben-rechts"><button id="pauseKnopf" class="rund" type="button" aria-label="Pause"><span class="pause-icon" aria-hidden="true"></span></button></div>
@@ -142,6 +164,8 @@
  <div id="laden" class="laden">Loading the town …</div>
  <div id="pause" class="dialog" hidden><div class="d-karte"><h2>Pause</h2>
   <button id="weiter" class="primaer gross" type="button">Continue ▶</button>
+  <button id="cam0" type="button">Camera</button>
+  <button id="cam1" type="button" hidden>Camera 2</button>
   <button id="nochmal" type="button">Start again</button>
   <button id="woerterKnopf" type="button">Words</button>
   <button id="karteKnopf" type="button" hidden>Map</button>
@@ -154,6 +178,7 @@
  <header><span>TOWN RACE · RESULTS</span></header>
  <h1 id="overTitel" tabindex="-1">Finish!</h1>
  <div class="over-knoepfe" id="matchActions" hidden><button class="primaer" id="showDraw">View bracket</button></div>
+ <div class="over-knoepfe" id="filmActions" hidden><button id="instant">▶ Instant replay</button><button id="photo" hidden>Photo finish</button></div>
  <div id="cupResult" hidden></div>
  <div id="ergebnis"></div>
  <div class="over-knoepfe" id="cupActions" hidden><button class="primaer" id="cupNext">Next race</button><button id="cupExit">Menu</button></div>
@@ -163,10 +188,10 @@
  <div class="over-knoepfe"><button id="gleich" class="primaer gross" type="button">Same route again</button><button id="neu" type="button">New race</button><button id="overMenu" type="button">Menu</button></div>
 </section>
 </main>
-<script src="daten.js?v=20261218-festival"></script>
-<script src="bild.js?v=20261218-festival"></script>
-<script src="logik.js?v=20261218-festival"></script>
-<script src="musik.js?v=20261218-festival"></script>
-<script src="spiel.js?v=20261218-festival"></script>
-<script type="module" src="render.js?v=20261218-festival"></script>
+<script src="daten.js?v=20261218-handling"></script>
+<script src="bild.js?v=20261218-handling"></script>
+<script src="logik.js?v=20261218-handling"></script>
+<script src="musik.js?v=20261218-handling"></script>
+<script src="spiel.js?v=20261218-handling"></script>
+<script type="module" src="render.js?v=20261218-handling"></script>
 </body></html>
