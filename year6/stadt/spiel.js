@@ -38,7 +38,7 @@ const wert=n=>{const e=document.querySelector('input[name="'+n+'"]:checked');ret
 function einstellungen(){
  const e={profile:wert('profile')||'sport',view:wert('view')||'chase',vibration:$('vibration').checked,licht:wert('licht')||'tag',spieler:Number(wert('spieler')||1),laenge:wert('laenge')||'mittel',ansage:wert('ansage')||'beides',
   mischen:!!($('mischen')&&$('mischen').checked),autogas:!!($('autogas')&&$('autogas').checked),tafel:!!($('tafel')&&$('tafel').checked),
-  musik:!$('musikAn')||$('musikAn').checked,schoen:!$('schoen')||$('schoen').checked,
+  musik:!$('musikAn')||$('musikAn').checked,tier:wert('tier')||'quality',
   erinnerung:!$('erinnerung')||$('erinnerung').checked,profi:!!($('profi')&&$('profi').checked),
   teams:[($('team1')&&$('team1').value.trim())||'Team Red',($('team2')&&$('team2').value.trim())||'Team Blue']};
  const d=laden();d.einst=e;sichern(d);return e;
@@ -46,12 +46,13 @@ function einstellungen(){
 function einstellungenLaden(){
  const e=(laden().einst)||{};
  const setze=(n,v)=>{const x=document.querySelector('input[name="'+n+'"][value="'+v+'"]');if(x)x.checked=true;};
+ setze('tier',e.tier||(e.schoen===false?'performance':'quality'));
  if(e.profile)setze('profile',e.profile);
  if(e.view)setze('view',e.view);
  if(e.vibration!=null)$('vibration').checked=e.vibration;
  if(e.licht)setze('licht',e.licht);
  if(e.spieler)setze('spieler',e.spieler);if(e.laenge)setze('laenge',e.laenge);if(e.ansage)setze('ansage',e.ansage);
- for(const [id,k] of [['mischen','mischen'],['autogas','autogas'],['tafel','tafel'],['musikAn','musik'],['schoen','schoen'],['erinnerung','erinnerung'],['profi','profi']])if($(id)&&typeof e[k]==='boolean')$(id).checked=e[k];
+ for(const [id,k] of [['mischen','mischen'],['autogas','autogas'],['tafel','tafel'],['musikAn','musik'],['erinnerung','erinnerung'],['profi','profi']])if($(id)&&typeof e[k]==='boolean')$(id).checked=e[k];
  if(e.teams){if($('team1'))$('team1').value=e.teams[0];if($('team2'))$('team2').value=e.teams[1];}
  if($('autogas')&&typeof e.autogas!=='boolean'&&beruehrung)$('autogas').checked=true;
 }
@@ -197,7 +198,7 @@ function start(modus,opt){
  for(const s of G.spieler)clearTimeout(s.meldUhr);
  const bisher=G.einst;
  G.einst=einstellungen();G.modus=modus;
- if(bisher.schoen!==G.einst.schoen||bisher.licht!==G.einst.licht)weltNeu=true;
+ if(bisher.tier!==G.einst.tier||bisher.licht!==G.einst.licht)weltNeu=true;
  const neueStadt=!opt.gleich&&(G.einst.mischen||!welt);
  if(neueStadt||opt.seed){seed=opt.seed||(G.einst.mischen?Math.floor(Math.random()*1e6)+1:1);welt=L.bauen(DAT,{seed});weltNeu=true;}
  // The cup is local to this session and leaves the regular player setting intact.
@@ -781,7 +782,7 @@ function starte3d(){
   fertig();return;}
  try{
   if(R&&weltNeu){R.weg();R=null;}
-  if(!R){const c=$('welt');R=window.StadtRender.init(c,welt,{night:G.einst.licht==='nacht',abend:G.einst.licht==='abend',schoen:G.einst.schoen,mobil:beruehrung});weltNeu=false;}
+  if(!R){const c=$('welt');R=window.StadtRender.init(c,welt,{night:G.einst.licht==='nacht',abend:G.einst.licht==='abend',tier:G.einst.tier,mobil:beruehrung});weltNeu=false;}
   R.strecke(G.strecke);R.resize();
  }catch(e){console.error(e);}
  fertig();

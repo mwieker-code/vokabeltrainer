@@ -8,6 +8,9 @@ for(const f of ['daten.js','bild.js','logik.js','musik.js','spiel.js'])dom.windo
 const w=dom.window,d=w.document,L=w.StadtLogik,S=w.StadtSpiel,DAT=w.STADT_DATEN,G=S.G;
 const fassung=JSON.parse(fs.readFileSync(path.join(root,'fassung.json'),'utf8')).fassung;
 
+/* Graphics preference and migration from the old lighting checkbox */
+ok([...d.querySelectorAll('input[name=tier]')].map(e=>e.value).join(',')==='performance,quality,ultra','Drei Grafikstufen');
+ok(d.querySelector('input[name=tier]:checked').value==='quality','Quality als Standard');
 /* ---------- Seite ---------- */
 const marken=[...html.matchAll(/(?:href|src)="((?:style\.css|[a-z]+\.js))\?v=([^"]+)"/g)];
 ok(marken.length===7&&new Set(marken.map(m=>m[2])).size===1&&/^\d{8}-[a-z]+$/.test(marken[0][2]),'alle Spieldateien mit derselben Versionsnummer');
@@ -327,4 +330,17 @@ S.menu();ok(!d.getElementById('menu').hidden&&/Best: /.test(d.querySelector('[da
  S.menu();
 }
 
+for(const tier of ['performance','ultra','quality']){
+ d.querySelector('input[name=tier][value='+tier+']').checked=true;
+ S.start('frei',{seed:6});
+ ok(G.einst.tier===tier&&JSON.parse(w.localStorage.getItem('vt6:stadt:v1')).einst.tier===tier,'Grafikstufe gespeichert: '+tier);
+ S.menu();
+}
+for(const [einst,tier] of [[{schoen:false},'performance'],[{schoen:true},'quality'],[{tier:'ultra'},'ultra']]){
+ const page=new JSDOM(html,{runScripts:'outside-only',url:'https://example.org/year6/stadt/',virtualConsole:new VirtualConsole()});
+ page.window.localStorage.setItem('vt6:stadt:v1',JSON.stringify({einst}));
+ for(const f of ['daten.js','bild.js','logik.js','musik.js','spiel.js'])page.window.eval(fs.readFileSync(path.join(dir,f),'utf8'));
+ ok(page.window.document.querySelector('input[name=tier]:checked').value===tier,'Grafikstufe wiederhergestellt: '+tier);
+ page.window.close();
+}
 console.log('stadt: '+checks+' Pruefungen bestanden');
