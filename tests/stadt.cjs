@@ -208,4 +208,123 @@ S.start('frei',{seed:6});
 }
 S.menu();ok(!d.getElementById('menu').hidden&&/Best: /.test(d.querySelector('[data-best="rennen"]').textContent),'Menue mit Bestzeit');
 
+/* The cup has its own two-player setting and replay policy. */
+{
+ const click=id=>d.getElementById(id).click();
+ const finish=(a,b)=>{G.spieler[0].zeit=a;G.spieler[1].zeit=b;S.ergebnis();};
+ click('cup');
+ ok(G.spieler.length===2&&G.cup.round===1&&G.cup.score.join()==='0,0','Cup startet mit beiden Teams');
+ G.spieler[0].nav.log=[true,true,false,true,true,true].map(ok=>({ok,text:'Turn left.'}));
+ finish(42,43);S.ergebnis();
+ ok(/3 in a row/.test(d.querySelector('.turns').textContent)&&d.querySelectorAll('.turns .miss').length===1,'Laengste richtige Serie endet bei Fehler');
+ ok(G.cup.score.join()==='1,0','Ergebnis nur einmal werten');
+ click('cupNext');
+ ok(G.cup.round===2&&G.wartenBis===null,'Naechste Runde ohne alten Zeitablauf');
+ S.pausieren();click('nochmal');
+ ok(G.cup.score.join()==='1,0'&&G.cup.round===2,'Neustart behaelt den Spielstand');
+ const route=G.strecke;
+ finish(32,32);click('cupNext');
+ ok(G.strecke===route&&G.cup.score.join()==='1,0'&&G.cup.round===2,'Bei Gleichstand die Strecke wiederholen');
+ finish(null,45);click('cupNext');
+ ok(G.cup.score.join()==='1,1'&&d.getElementById('round').textContent==='Final','Finale nach Ausfall');
+ finish(22,21);
+ ok(G.cup.done&&G.cup.score.join()==='1,2'&&/wins the cup/.test(d.getElementById('overTitel').textContent),'Zwei Siege fuer den Pokal');
+ click('cupNext');finish(22,25);click('cupNext');finish(21,24);
+ ok(G.cup.done&&G.cup.score.join()==='2,0','Direkter Sieg nach zwei Rennen');
+ click('cupExit');S.start('rennen');
+ ok(G.spieler.length===1&&!G.cup&&d.getElementById('duelBar').hidden,'Einzelspiel bleibt eingestellt');
+ S.menu();
+}
+/* Co-driver and classroom knockout. */
+{
+ const click=id=>d.getElementById(id).click();
+ const end=(a,b)=>{G.spieler[0].zeit=a;G.spieler[1].zeit=b;S.ergebnis();};
+ d.getElementById('coDriver').checked=true;
+ S.start('rennen',{seed:6,ohneVorschau:true});S.update(4);
+ ok(G.co&&!G.einst.erinnerung&&G.einst.ansage==='lesen'&&!S.hilfe(0),'Co-driver ohne Stimme, Erinnerung oder Pfeil');
+ ok(d.querySelector('#halb0 .k-text').textContent===G.spieler[0].text,'Ansage zum Vorlesen');
+ S.menu();click('cup');ok(G.co&&G.cup&&G.spieler.length===2,'Cup mit Co-Driver');S.menu();
+ for(const n of [4,8]){
+  if(n===4)click('champ');else click('resetDraw');
+  const select=d.getElementById('teamCount');select.value=String(n);select.dispatchEvent(new w.Event('change'));
+  const names=d.querySelectorAll('#entries input');
+  names[0].value=names[1].value;click('buildDraw');
+  ok(!d.getElementById('setup').hidden,'Doppelte Namen ablehnen');
+  names[0].value='North <West>';click('buildDraw');
+  ok(d.querySelectorAll('#tree .pair').length===n-1,'Vollstaendiger Turnierbaum');
+  for(let i=0;i<n-1;i++){
+   click('matchStart');
+   ok(G.match&&G.spieler.length===2&&G.co,'Turnierpaar mit Co-Driver');
+   if(i===0){
+    const route=G.strecke;
+    S.pausieren();click('nochmal');ok(G.match&&G.strecke===route,'Turnier-Neustart');
+    end(41,41);click('showDraw');ok(G.strecke===route,'Stechen auf derselben Strecke');
+   }
+   end(32,34);click('showDraw');
+   if(!i){click('leaveBoard');click('champ');}
+  }
+  ok(d.getElementById('boardTitle').textContent==='North <West> wins!'&&d.getElementById('matchStart').hidden,'Champion nach '+(n-1)+' Rennen');
+ }
+ click('leaveBoard');d.getElementById('coDriver').checked=false;
+ S.start('rennen');ok(!G.match&&!G.co&&G.spieler.length===1,'Einzelrennen nach dem Turnier');S.menu();
+}
+
+/* Driving model, timed launch, rumble and replay isolation. */
+{
+ const flat={kisten:[],kreise:[],huckel:[]};
+ const car=(profile='sport',wet=false)=>Object.assign(L.kart(0,30,0),{profile,wet,v:15});
+ const bend=k=>{for(let i=0;i<16;i++)L.fahren(flat,k,{gas:1,lenk:1},.016,[k]);return k;};
+ const easy=bend(car('easy')),sport=bend(car()),pro=bend(car('pro')),rain=bend(car('sport',true));
+ ok(easy.slip<sport.slip&&sport.slip<pro.slip,'Easy, Sport, Pro mit verschiedenem Schlupf');
+ ok(rain.slip>sport.slip&&Math.abs(rain.x-sport.x)>.01,'Naesse veraendert die Fahrspur');
+ ok(sport.roll>0&&sport.pitch>0,'Aufbau rollt und nickt unter Last');
+ const drift=car('pro',true);
+ for(let i=0;i<100;i++){
+  drift.x=0;drift.z=25;
+  L.fahren(flat,drift,{gas:1,lenk:1},.016,[drift]);
+ }
+ ok(drift.ladung>0&&drift.driftWins>0,'Anhaltender Drift laedt Turbo');
+ const back=car(),front=car();front.z-=6;
+ for(let i=0;i<60;i++){
+  L.fahren(flat,front,{gas:1},.016,[back,front]);L.fahren(flat,back,{gas:1},.016,[back,front]);
+ }
+ ok(back.v>front.v&&back.draft>.4&&front.draft===0,'Windschatten nur hinter dem Rivalen');
+ const curb=car();curb.x=5.94;L.fahren(flat,curb,{gas:1},.016);
+ ok(curb.surface==='grass'&&curb.wheels[1]>curb.wheels[0],'Randstreifen und getrennte Federung');
+ const paving=car();paving.z=9;L.fahren(flat,paving,{},.016);
+ ok(paving.surface==='stone','Pflaster beim Kreuzungsbereich');
+ const wall={...flat,kisten:[{x1:1.04,x2:3,z1:20,z2:40}]};
+ const hit=car(),glance=car();hit.h=Math.PI/2;glance.h=.32;
+ L.fahren(wall,hit,{},.02);L.fahren(wall,glance,{},.02);
+ ok(hit.stoss>10&&hit.v<0&&glance.v>10&&glance.z<30,'Rueckstoss und seitliches Abgleiten');
+ ok(d.querySelector('[name=profile]:checked').value==='sport','Sport ist Standard');
+ const launch=early=>{
+  S.start('rennen',{seed:5,streckeSeed:7});S.vorschauEnde();
+  lauf(58,()=>({gas:early?1:0}));lauf(4,()=>({gas:1}));
+  return G.spieler[0];
+ };
+ ok(!launch(true).launch,'Kein Bonus bei dauerhaftem Gas');
+ const signals=[];
+ FAKE[0].vibrationActuator={playEffect:(type,data)=>signals.push(data)};
+ S.padQuelle(()=>[FAKE[0]]);S.padTick();
+ const driver=launch(false);
+ ok(driver.launch&&driver.kart.boost>0,'Gas kurz vor GO bringt Startbonus');
+ ok(signals.length===1&&signals[0].strongMagnitude>0,'Controller erhaelt Startimpuls');
+ S.padQuelle(()=>[]);S.padTick();driver.kart.v=10;
+ S.navEreignisse(driver,[{art:'richtig'}]);
+ ok(driver.corners===1&&driver.kart.charge>=.5,'Saubere Kurve bringt Zusatzenergie');
+ S.navEreignisse(driver,[{art:'falsch'},{art:'richtig'}]);
+ ok(driver.corners===1,'Nach Fehler kein Kurvenbonus');
+ const pose=G.film[0].karts[0];driver.kart.wheels[0]=.9;
+ ok(pose.wheels[0]!==.9,'Replay speichert unabhaengige Radpositionen');
+ const z=G.strecke.ziel,k=L.kart(z.x,z.z,0),axis=S.welt.kanten[z.kante].quer?'z':'x';
+ k[axis]-=.5;k.prevX=k.x;k.prevZ=k.z;
+ const nav=L.navigator(S.welt,G.strecke);nav.gerade={von:z.von,nach:z.nach};
+ L.navSchritt(S.welt,nav,k,.016);ok(!nav.fertig,'Keine Wertung vor der Ziellinie');
+ k[axis]+=1;
+ const goal=L.navSchritt(S.welt,nav,k,.016).find(e=>e.art==='ziel');
+ ok(goal&&Math.abs(goal.fraction-.5)<1e-6,'Zielzeit zwischen zwei Simulationsschritten');
+ S.menu();
+}
+
 console.log('stadt: '+checks+' Pruefungen bestanden');
