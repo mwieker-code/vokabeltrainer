@@ -17,7 +17,7 @@ ok(d.querySelector('input[name=tier]:checked').value==='quality','Quality als St
  ok(namen.length>=7&&summeKB<6000,'Fototexturen vollstaendig und unter 6 MB ('+Math.round(summeKB)+' KB)');}
 /* ---------- Seite ---------- */
 const marken=[...html.matchAll(/(?:href|src)="((?:style\.css|[a-z]+\.js))\?v=([^"]+)"/g)];
-ok(marken.length===7&&new Set(marken.map(m=>m[2])).size===1&&/^\d{8}-[a-z]+$/.test(marken[0][2]),'alle Spieldateien mit derselben Versionsnummer');
+ok(marken.length===8&&new Set(marken.map(m=>m[2])).size===1&&/^\d{8}-[a-z]+$/.test(marken[0][2]),'alle Spieldateien mit derselben Versionsnummer');
 const marke=marken[0][2],stand=JSON.parse(fs.readFileSync(path.join(dir,'stand.json'),'utf8'));
 const summe=require('node:crypto').createHash('sha256');for(const m of marken)summe.update(fs.readFileSync(path.join(dir,m[1])));
 const pruef=summe.digest('hex').slice(0,16);
@@ -33,6 +33,18 @@ ok(!d.querySelector('.lehrkraft')&&!/Lehrkr/.test(html),'keine Hinweise fuer Leh
  ok(!/[äöüÄÖÜß]|\b(und|oder|der|die|das|nicht|Spiel|Strasse|Straße|links|rechts)\b/.test(t),'Menue und Spielflaeche ohne deutsche Texte');}
 ok(['rennen','frei'].every(m=>d.querySelector('[data-modus="'+m+'"]')),'zwei Spielarten im Menue');
 
+/* Modelle: jede Farbe, jeder Knochen und jede Normale ist gueltig (three.js als Modul in Node) */
+const modelle=(async()=>{const url=require('node:url');global.window=global.window||{};
+ const quelle=fs.readFileSync(path.join(dir,'modelle.js'),'utf8').replace("'../schule/vendor/three.module.min.js'",JSON.stringify(url.pathToFileURL(path.join(root,'year6/schule/vendor/three.module.min.js')).href));
+ await import('data:text/javascript;base64,'+Buffer.from(quelle).toString('base64'));const M=global.window.StadtModelle;
+ const gut=(g,n)=>{for(const k of ['position','normal','color'])ok(g.attributes[k].array.every(Number.isFinite),n+': '+k+' gueltig');ok(g.index.count>30&&Math.max(...new Set(g.index.array))<g.attributes.position.count,n+': Dreiecke gueltig');};
+ for(const t of Object.keys(M.TYPEN)){const a=M.auto(t,.4);for(const k in a)gut(a[k],'Auto '+t+' '+k);a.lack.computeBoundingBox();const b=a.lack.boundingBox;
+  ok(b.max.z-b.min.z<4.6&&b.max.x-b.min.x<2.5&&b.min.y>.1,'Auto '+t+': passt auf den Parkplatz');}
+ for(const t of Object.keys(M.ARTEN)){const b=M.baum(t,1,.2);gut(b.holz,'Baum '+t);gut(b.laub,'Laub '+t);}
+ const j={pelvis:0,body:1,head:2,eyes:3,limbs:[-1,1].map((s,k)=>({s,hip:4+k*6,knee:5+k*6,foot:6+k*6,shoulder:7+k*6,elbow:8+k*6,hand:9+k*6}))};
+ for(let i=0;i<8;i++){const g=M.figur(i,{haut:'#F1C7A5',haar:'#3d2924',hemd:'#fff3df',hose:'#283044',tasche:'#C62828'},j,{fein:.2}).geometrie(true);gut(g,'Figur '+i);
+  ok(g.attributes.skinIndex.array.every(k=>k<16)&&g.attributes.skinWeight.array.every(w=>w>=-1e-6&&w<=1+1e-6),'Figur '+i+': Knochen gueltig');}
+})();
 /* ---------- Daten ---------- */
 const ids=new Set(DAT.ORTE.map(o=>o.id));
 ok(ids.size===DAT.ORTE.length&&DAT.ORTE.length>=20,'mindestens 20 Orte, eindeutige ids');
@@ -347,4 +359,4 @@ for(const [einst,tier] of [[{schoen:false},'performance'],[{schoen:true},'qualit
  ok(page.window.document.querySelector('input[name=tier]:checked').value===tier,'Grafikstufe wiederhergestellt: '+tier);
  page.window.close();
 }
-console.log('stadt: '+checks+' Pruefungen bestanden');
+modelle.then(()=>console.log('stadt: '+checks+' Pruefungen bestanden')).catch(e=>{console.error(e);process.exit(1);});

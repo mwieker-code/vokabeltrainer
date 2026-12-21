@@ -31,6 +31,8 @@ Go-Kart-Rennen durch eine kleine englische Stadt unter `year6/stadt/` (Kachel au
 
 Grafikstufen: Performance, Quality (Standard), Ultra und Maximum. „Maximum“ lädt beim ersten Start Fototexturen aus `year6/stadt/fotos/` (knapp 4 MB, CC0, Quellen in `QUELLEN.md`) und fällt ohne sie auf Ultra zurück.
 
+Autos, Bäume und Figuren entstehen in `year6/stadt/modelle.js` (nur Geometrie); `render.js` stellt sie auf und bewegt sie.
+
 Auch hier gilt: Nach Änderungen an den Spieldateien die Versionsnummer in `year6/stadt/index.html` erhöhen und `year6/stadt/stand.json` anpassen.
 
 ## Starten und prüfen
