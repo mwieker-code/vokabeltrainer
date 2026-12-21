@@ -9,8 +9,12 @@ const w=dom.window,d=w.document,L=w.StadtLogik,S=w.StadtSpiel,DAT=w.STADT_DATEN,
 const fassung=JSON.parse(fs.readFileSync(path.join(root,'fassung.json'),'utf8')).fassung;
 
 /* Graphics preference and migration from the old lighting checkbox */
-ok([...d.querySelectorAll('input[name=tier]')].map(e=>e.value).join(',')==='performance,quality,ultra','Drei Grafikstufen');
+ok([...d.querySelectorAll('input[name=tier]')].map(e=>e.value).join(',')==='performance,quality,ultra,maximum','Vier Grafikstufen');
 ok(d.querySelector('input[name=tier]:checked').value==='quality','Quality als Standard');
+/* Stufe Maximum: jede Oberflaeche hat Farbe, Relief und Rauheit; zusammen bleibt es klein */
+{const namen=/FOTO_NAMEN=\[([^\]]+)\]/.exec(fs.readFileSync(path.join(dir,'spiel.js'),'utf8'))[1].match(/[a-z]+/g),q=fs.readFileSync(path.join(dir,'fotos/QUELLEN.md'),'utf8');let summeKB=0;
+ for(const n of namen){for(const a of ['farbe','normal','rau'])summeKB+=fs.statSync(path.join(dir,'fotos',n+'-'+a+'.webp')).size/1024;ok(q.includes('`'+n+'-*`'),'Quelle genannt: '+n);}
+ ok(namen.length>=7&&summeKB<6000,'Fototexturen vollstaendig und unter 6 MB ('+Math.round(summeKB)+' KB)');}
 /* ---------- Seite ---------- */
 const marken=[...html.matchAll(/(?:href|src)="((?:style\.css|[a-z]+\.js))\?v=([^"]+)"/g)];
 ok(marken.length===7&&new Set(marken.map(m=>m[2])).size===1&&/^\d{8}-[a-z]+$/.test(marken[0][2]),'alle Spieldateien mit derselben Versionsnummer');
@@ -330,13 +334,13 @@ S.menu();ok(!d.getElementById('menu').hidden&&/Best: /.test(d.querySelector('[da
  S.menu();
 }
 
-for(const tier of ['performance','ultra','quality']){
+for(const tier of ['performance','ultra','maximum','quality']){
  d.querySelector('input[name=tier][value='+tier+']').checked=true;
  S.start('frei',{seed:6});
  ok(G.einst.tier===tier&&JSON.parse(w.localStorage.getItem('vt6:stadt:v1')).einst.tier===tier,'Grafikstufe gespeichert: '+tier);
  S.menu();
 }
-for(const [einst,tier] of [[{schoen:false},'performance'],[{schoen:true},'quality'],[{tier:'ultra'},'ultra']]){
+for(const [einst,tier] of [[{schoen:false},'performance'],[{schoen:true},'quality'],[{tier:'ultra'},'ultra'],[{tier:'maximum'},'maximum']]){
  const page=new JSDOM(html,{runScripts:'outside-only',url:'https://example.org/year6/stadt/',virtualConsole:new VirtualConsole()});
  page.window.localStorage.setItem('vt6:stadt:v1',JSON.stringify({einst}));
  for(const f of ['daten.js','bild.js','logik.js','musik.js','spiel.js'])page.window.eval(fs.readFileSync(path.join(dir,f),'utf8'));
