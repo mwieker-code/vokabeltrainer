@@ -29,6 +29,8 @@ Wichtig bei Änderungen an den Spieldateien: Die Versionsnummer hinter den Datei
 
 Go-Kart-Rennen durch eine kleine englische Stadt unter `year6/stadt/` (Kachel auf der Year-6-Spieleseite), passend zu Unit 3 „Out and about“. Ein Navigator gibt Wegbeschreibungen (*Turn left at the post office. Go straight on past the church. At the roundabout, turn right.*); wer falsch abbiegt, bekommt eine neue Route und verliert Zeit. Spielarten: Navigator race (allein oder zwei Teams im Splitscreen mit zwei Controllern oder W A S D / Pfeiltasten) und Free drive mit Karte. Läden und Straßennamen werden bei jedem Rennen neu verteilt. Die Logik (`logik.js`) läuft ohne 3D und wird in `tests/stadt.cjs` mit einem Autopiloten durchgefahren.
 
+Grafikstufen: Performance, Quality (Standard), Ultra und Maximum. „Maximum“ lädt beim ersten Start Fototexturen aus `year6/stadt/fotos/` (knapp 4 MB, CC0, Quellen in `QUELLEN.md`) und fällt ohne sie auf Ultra zurück.
+
 Auch hier gilt: Nach Änderungen an den Spieldateien die Versionsnummer in `year6/stadt/index.html` erhöhen und `year6/stadt/stand.json` anpassen.
 
 ## Starten und prüfen

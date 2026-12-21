@@ -96,7 +96,21 @@ const STILE=[
  {wand:'#EDE8DE',ziegel:false,tuer:'#1D1D1D',rahmen:'#FFFFFF',dach:'#41464D'},
  {wand:'#A9C8D8',ziegel:false,tuer:'#F2C14E',rahmen:'#FFFFFF',dach:'#4A5058'},
  {wand:'#E8C9B6',ziegel:false,tuer:'#3A6EA5',rahmen:'#FFFFFF',dach:'#3E434A'}];
+/* Stufe Maximum: Fotos statt gezeichneter Flaechen (fotos/, siehe fotos/QUELLEN.md).
+   FOTO[name] = {farbe,normal,rau}; null = gezeichnet wie in den anderen Stufen. */
+let FOTO=null;
+function kacheln(g,bild,W,H,nx,ny){for(let y=0;y<ny;y++)for(let x=0;x<nx;x++)g.drawImage(bild,x*W/nx,y*H/ny,W/nx,H/ny);}
+const wandFoto=st=>st.ziegel?['ziegel',2,2]:['putz',2,1];
 function wandGrund(g,W,H,st){
+ if(FOTO){
+  const [name,nx,ny]=wandFoto(st);kacheln(g,FOTO[name].farbe,W,H,nx,ny);
+  /* Farbton des Haustyps, Helligkeit und Struktur bleiben vom Foto */
+  g.save();g.globalCompositeOperation='color';g.globalAlpha=st.ziegel?.55:.85;g.fillStyle=st.wand;g.fillRect(0,0,W,H);
+  if(!st.ziegel||st.wand==='#C9A86A'){g.globalCompositeOperation='soft-light';g.globalAlpha=.75;g.fillRect(0,0,W,H);}
+  g.restore();
+  const v=g.createLinearGradient(0,0,0,H);v.addColorStop(0,'#1b112244');v.addColorStop(.18,'#22111900');v.addColorStop(.86,'#22111900');v.addColorStop(1,'#2916192c');
+  g.fillStyle=v;g.fillRect(0,0,W,H);return;
+ }
  g.fillStyle=st.wand;g.fillRect(0,0,W,H);
  if(st.ziegel){const bh=6,bw=16;for(let y=0,r=0;y<H;y+=bh,r++){for(let x=-(r%2)*bw/2;x<W;x+=bw){g.fillStyle=mischen(st.wand,(zufall()<0.5?'#000000':'#FFFFFF'),zufall()*0.12);g.fillRect(x+.25,y+.35,bw-.5,bh-.65);
    g.fillStyle='rgba(255,235,216,.18)';g.fillRect(x+.3,y+.45,bw-.6,.42);
@@ -195,6 +209,19 @@ function fassadeLaden(abend,typ){return leinwand(512,360,(g,W,H)=>{
  g.fillStyle='#EEBF78';g.fillRect(290,202,5,39);
  g.fillRect(0,44,W,4);g.fillRect(0,313,182,3);g.fillRect(326,313,186,3);
 },null);}
+/* Relief und Rauheit passend zur Fassade: Fenster und Tuer sind glatt, das Glas spiegelt */
+function wandRelief(st,haus,rau){
+ const t=leinwand(1024,720,g=>{const W=256,H=180;g.scale(4,4);
+  const [name,nx,ny]=wandFoto(st);kacheln(g,FOTO[name][rau?'rau':'normal'],W,H,nx,ny);
+  const felder=haus?[[28,24,72,156],[122,42,112,110]]:[[76,26,104,126]],glas=haus?[[133,55,90,86]]:[[87,39,82,102]];
+  g.fillStyle=rau?'#9a9a9a':'#8080ff';for(const f of felder)g.fillRect(...f);
+  if(rau){g.fillStyle='#606060';for(const f of glas)g.fillRect(...f);}
+  else for(const [x,y,w,h] of felder){/* Kanten der Laibung */
+   g.fillStyle='#4a80d0';g.fillRect(x,y,1.6,h);g.fillStyle='#b680d0';g.fillRect(x+w-1.6,y,1.6,h);
+   g.fillStyle='#80b6d0';g.fillRect(x,y,w,1.6);g.fillStyle='#804ad0';g.fillRect(x,y+h-1.6,w,1.6);}
+ },null);
+ t.colorSpace=THREE.NoColorSpace;return t;
+}
 function stein(farbe){return leinwand(256,256,(g,W,H)=>{g.fillStyle=farbe;g.fillRect(0,0,W,H);
  for(let y=0,r=0;y<H;y+=32,r++)for(let x=-(r%2)*32;x<W;x+=64){g.fillStyle=mischen(farbe,zufall()<0.5?'#000000':'#FFFFFF',zufall()*0.1);g.fillRect(x+1.5,y+1.5,61,29);}
 },null);}
@@ -202,7 +229,8 @@ function stein(farbe){return leinwand(256,256,(g,W,H)=>{g.fillStyle=farbe;g.fill
 export function init(canvas,welt,opts={}){
  const L=window.StadtLogik,D=welt.daten,A=L.A,H=L.H,GEH=L.GEH;
  const tier=opts.tier||(opts.schoen===false?'performance':'quality');
- const ultra=tier==='ultra',schoen=tier!=='performance',night=!!opts.night,abend=night||!!opts.abend;
+ FOTO=tier==='maximum'&&opts.fotos||null;
+ const maximal=!!FOTO,ultra=tier==='ultra'||tier==='maximum',schoen=tier!=='performance',night=!!opts.night,abend=night||!!opts.abend;
  const renderer=new THREE.WebGLRenderer({canvas,antialias:!opts.mobil,powerPreference:'high-performance'});
  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,ultra?(opts.mobil?1.5:2):schoen?1.35:1));
  const scene=new THREE.Scene();
@@ -214,6 +242,13 @@ export function init(canvas,welt,opts={}){
  const sonne=new THREE.DirectionalLight(night?0x94bfff:abend?0xFF9966:0xFFE2B5,night?1.15:abend?2.36:2.54);sonne.position.set(-80,160,60);scene.add(sonne);
  const lam=o=>new THREE.MeshLambertMaterial(o);
  const farbig=lam({vertexColors:true});
+ /* Fototextur fuer Flaechen in Weltmetern: groesse = Kantenlaenge eines Fotos */
+ const fotoTex=(name,art,groesse)=>{const t=new THREE.Texture(FOTO[name][art]);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(1/groesse,1/groesse);
+  t.anisotropy=renderer.capabilities.getMaxAnisotropy();t.colorSpace=art==='farbe'?THREE.SRGBColorSpace:THREE.NoColorSpace;t.needsUpdate=true;return t;};
+ const echte=[];     // Materialien, die spaeter die Umgebung spiegeln
+ const echt=(o,spiegel=.5)=>{const m=new THREE.MeshStandardMaterial(Object.assign({roughness:1,metalness:0},o));m.userData.spiegel=spiegel;echte.push(m);return m;};
+ /* Bodenflaeche: im Maximum als Foto, sonst wie bisher gezeichnet */
+ const boden=(name,groesse,tex,relief=1)=>FOTO&&FOTO[name]?echt({vertexColors:true,map:fotoTex(name,'farbe',groesse),normalMap:fotoTex(name,'normal',groesse),roughnessMap:fotoTex(name,'rau',groesse),normalScale:new THREE.Vector2(relief,relief)},.3):lam({map:tex,vertexColors:true});
  const leaves=new Sammler();
  const grid=Float32Array.from({length:65536},L.zufall(.6139));
  function noise(x,y,w,h){
@@ -412,12 +447,20 @@ export function init(canvas,welt,opts={}){
   rain.frustumCulled=false;
   scene.add(rain);
  }
- const road=lam({map:asphaltTex,vertexColors:true});
+ const road=maximal?echt({map:asphaltTex,vertexColors:true,normalMap:fotoTex('asphalt','normal',2),normalScale:new THREE.Vector2(2.1,2.1),roughnessMap:fotoTex('asphalt','rau',2)},night?.55:.25):lam({map:asphaltTex,vertexColors:true});
  road.onBeforeCompile=shader=>{
+  if(maximal){
+   shader.uniforms.fotoStrasse={value:fotoTex('asphalt','farbe',1)};
+   shader.uniforms.fotoGras={value:fotoTex('gras','farbe',1)};
+   shader.fragmentShader='uniform sampler2D fotoStrasse,fotoGras;\n'+shader.fragmentShader;
+  }
   shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
    #include <map_fragment>
    vec2 world=vMapUv*6.;
    vec2 grid=abs(mod(world+32.,64.)-32.);
+   ${maximal?`/* zwei Massstaebe mischen, damit sich das Foto nicht sichtbar wiederholt */
+   vec3 teer=texture2D(fotoStrasse,world/2.).rgb*.55+texture2D(fotoStrasse,world.yx/7.3).rgb*.45;
+   diffuseColor.rgb=mix(diffuseColor.rgb,teer,.7);`:''}
    float across=min(grid.x,grid.y),along=max(grid.x,grid.y);
    float lane=smoothstep(6.7,11.,along);
    float track=abs(abs(across-3.45)-.86);
@@ -435,7 +478,7 @@ export function init(canvas,welt,opts={}){
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.17,.142,.135)*(.78+stone*.45-joint*.55),fade);
    }
    if(along>10.&&across>5.32){
-    diffuseColor.rgb=vec3(.137,.234,.058)*(.41+5.*texture2D(map,world*.45).g);
+    ${maximal?'diffuseColor.rgb=texture2D(fotoGras,world/2.6).rgb*(.62+.5*texture2D(fotoGras,world/11.).g/.29);':'diffuseColor.rgb=vec3(.137,.234,.058)*(.41+5.*texture2D(map,world*.45).g);'}
    }
   `);
   if(night){
@@ -479,7 +522,7 @@ export function init(canvas,welt,opts={}){
  };
  const pflasterTex=leinwand(256,256,(g,W,H)=>{g.fillStyle='#BDBAB2';g.fillRect(0,0,W,H);const n=4;for(let y=0;y<n;y++)for(let x=0;x<n;x++){g.fillStyle=mischen('#C9C6BE','#A9A69F',zufall()*0.6);g.fillRect(x*W/n+2,y*H/n+2,W/n-4,H/n-4);}},[1/2.4,1/2.4]);
  const zoneTex=leinwand(256,256,(g,W,H)=>{g.fillStyle='#B98C6E';g.fillRect(0,0,W,H);for(let y=0;y<H;y+=16)for(let x=-((y/16)%2)*16;x<W;x+=32){g.fillStyle=mischen('#C69A7A','#9E6E52',zufall()*0.7);g.fillRect(x+1,y+1,30,14);}},[1/4,1/4]);
- {const g=new Sammler(),gp=new THREE.PlaneGeometry(1,1,24,24).toNonIndexed();g.add(gp,mat(X2/2,-0.05,Z2/2,1400,1400,1,-Math.PI/2,0,0),'#FFFFFF','welt');scene.add(g.mesh(lam({map:grasTex,vertexColors:true})));
+ {const g=new Sammler(),gp=new THREE.PlaneGeometry(1,1,24,24).toNonIndexed();g.add(gp,mat(X2/2,-0.05,Z2/2,1400,1400,1,-Math.PI/2,0,0),'#FFFFFF','welt');scene.add(g.mesh(boden('gras',4,grasTex)));
   /* Asphalt in Stuecken: Kreuzungen und Strassen (grosse Dreiecke flackern auf manchen Geraeten) */
   const a=new Sammler(),fl=(x1,z1,x2,z2)=>a.add(V.ebene,mat((x1+x2)/2,0,(z1+z2)/2,x2-x1,z2-z1,1,-Math.PI/2,0,0),'#FFFFFF','welt');
   for(const k of welt.knoten)fl(k.x-H-0.5,k.z-H-0.5,k.x+H+0.5,k.z+H+0.5);
@@ -1715,9 +1758,15 @@ export function init(canvas,welt,opts={}){
   }
   g.fillStyle='#aaa';g.fillRect(79,24,98,133);
  }):null;
+ const relief={};
  const wandMat=t=>{
-  const m=lam({map:t,vertexColors:true});
-  if(ultra&&STILE[texO.indexOf(t)]?.ziegel){m.bumpMap=brickHeight;m.bumpScale=.035;}
+  const haus=texE.includes(t),st=STILE[haus?texE.indexOf(t):texO.indexOf(t)];
+  let m;
+  if(maximal&&st){
+   const k=st.ziegel+'/'+haus,r=relief[k]||(relief[k]=[wandRelief(st,haus,false),wandRelief(st,haus,true)]);
+   m=echt({map:t,vertexColors:true,normalMap:r[0],normalScale:new THREE.Vector2(1.7,1.7),roughnessMap:r[1]},.8);
+  }else m=lam({map:t,vertexColors:true});
+  if(!maximal&&ultra&&STILE[texO.indexOf(t)]?.ziegel){m.bumpMap=brickHeight;m.bumpScale=.035;}
   if(texE.includes(t)||texL.includes(t)){
    m.onBeforeCompile=shader=>{
     shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
@@ -1752,7 +1801,7 @@ export function init(canvas,welt,opts={}){
      facadeSeed=dot(position,normal)*.371;`);
     shader.fragmentShader='varying float facadeSeed;\n'+shader.fragmentShader.replace('#include <emissivemap_fragment>',`
      #include <emissivemap_fragment>
-     float seed=facadeSeed;
+     float seed=floor(facadeSeed*16.+.5)/16.;   // gerundet: sonst flimmert das Licht je Pixel
      vec2 cell=floor(vEmissiveMapUv);
      float room=fract(sin(dot(cell,vec2(12.98,78.23))+seed)*4375.5);
      float level=step(.39,room)*(.28+.7*room);
@@ -1768,10 +1817,9 @@ export function init(canvas,welt,opts={}){
   if(abend){m.emissive.set('#FFDCAB');m.emissiveMap=texL[i];m.emissiveIntensity=0.93;}
   scene.add(f.mesh(m));
  });
- texStein.repeat.set(1/3,1/3);if(!ST.leer())scene.add(ST.mesh(lam({map:texStein,vertexColors:true})));
- scene.add(GW.mesh(lam({map:pflasterTex,vertexColors:true})));
- scene.add(ZO.mesh(lam({map:zoneTex,vertexColors:true})));
- scene.add(GR.mesh(lam({map:grasTex,vertexColors:true})));
+ texStein.repeat.set(1/3,1/3);if(!ST.leer())scene.add(ST.mesh(boden('stein',2.6,texStein)));
+ const flaechen=[GW.mesh(boden('pflaster',2.4,pflasterTex,1.7)),ZO.mesh(boden('zone',3,zoneTex,1.5)),GR.mesh(boden('gras',4,grasTex))];
+ flaechen.forEach(m=>{m.userData.boden=true;scene.add(m);});
  scene.add(S.mesh(farbig));
  AG.malen();
  const schildMat=new THREE.MeshBasicMaterial({map:AG.tex,color:'#F2F2F2',side:THREE.FrontSide,polygonOffset:true,polygonOffsetFactor:-1});
@@ -1824,9 +1872,9 @@ export function init(canvas,welt,opts={}){
   sonne.shadow.normalBias=0.11;
   sonne.shadow.radius=1.6;
   scene.children.forEach(o=>{
-   if(o.isMesh&&o.material.isMeshLambertMaterial){
+   if(o.isMesh&&(o.material.isMeshLambertMaterial||o.material.isMeshStandardMaterial)){
     o.receiveShadow=true;
-    o.castShadow=![grasTex,asphaltTex,pflasterTex,zoneTex].includes(o.material.map);
+    o.castShadow=!o.userData.boden&&o!==pavement&&![grasTex,asphaltTex,pflasterTex,zoneTex].includes(o.material.map);
    }
   });
  }
@@ -1862,6 +1910,9 @@ export function init(canvas,welt,opts={}){
   }
  });
  umgebung.mapping=THREE.EquirectangularReflectionMapping;
+ let spiegelung=null;
+ if(echte.length){const pm=new THREE.PMREMGenerator(renderer);spiegelung=pm.fromEquirectangular(umgebung);pm.dispose();
+  for(const m of echte){m.envMap=spiegelung.texture;m.envMapIntensity=m.userData.spiegel;}}
  if(!glazing.leer()){
   pane.envMap=umgebung;pane.combine=THREE.AddOperation;pane.reflectivity=.45;
   scene.add(glazing.mesh(pane));
@@ -2675,7 +2726,7 @@ export function init(canvas,welt,opts={}){
   KART.forEach(m=>{m.userData.marke.visible=false;});
   if(views[0]){kamera(views[0],w/h);PFEIL.visible=false;wetPass();cabin(views[0],st);arrow(0);if(finish)finish.draw(st.karts?.[0]);else renderer.render(scene,camera);}
  }
- function weg(){mirror?.dispose();finish?.dispose();umgebung.dispose();rauchMat.dispose();sonne.shadow.dispose();scene.traverse(o=>{if(o.isInstancedMesh)o.dispose();o.skeleton?.dispose();if(o.geometry)o.geometry.dispose();const m=o.material;(Array.isArray(m)?m:m?[m]:[]).forEach(x=>{if(x.map)x.map.dispose();x.emissiveMap?.dispose();x.bumpMap?.dispose();x.dispose();});});renderer.dispose();}
+ function weg(){spiegelung?.dispose();mirror?.dispose();finish?.dispose();umgebung.dispose();rauchMat.dispose();sonne.shadow.dispose();scene.traverse(o=>{if(o.isInstancedMesh)o.dispose();o.skeleton?.dispose();if(o.geometry)o.geometry.dispose();const m=o.material;(Array.isArray(m)?m:m?[m]:[]).forEach(x=>{for(const k of ['map','normalMap','roughnessMap'])x[k]?.dispose();x.emissiveMap?.dispose();x.bumpMap?.dispose();x.dispose();});});renderer.dispose();}
  return {frame,resize,strecke,renderer,weg,partikel,atlas:{genutzt:AG.y+AG.zeile,hoehe:AG.c.height}};
 }
 window.StadtRender={init};

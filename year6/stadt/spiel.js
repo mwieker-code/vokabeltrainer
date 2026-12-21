@@ -773,16 +773,33 @@ function freiAnzeige(){
  if($('freiOrt'))$('freiOrt').textContent=t;
  karteZeichnen($('mini'),{namen:false,karts:[k]});
 }
+/* Stufe Maximum: Fototexturen laden (nur wenn gewaehlt, einmal je Besuch).
+   Gelingt das nicht, etwa ohne Netz, laeuft das Spiel in der Stufe Ultra. */
+const FOTO_NAMEN=['ziegel','putz','asphalt','pflaster','zone','gras','stein'];
+const FOTO_V=(()=>{const s=document.querySelector('script[src*="spiel.js"]');return s&&s.src.includes('?')?'?'+s.src.split('?')[1]:'';})();
+let fotos=null,fotosLaeuft=null;
+function fotosLaden(){
+ return fotosLaeuft||(fotosLaeuft=Promise.all(FOTO_NAMEN.flatMap(n=>['farbe','normal','rau'].map(a=>new Promise((gut,schlecht)=>{
+  const b=new Image();b.onload=()=>gut([n,a,b]);b.onerror=()=>schlecht(new Error(n+'-'+a));b.src='fotos/'+n+'-'+a+'.webp'+FOTO_V;}))))
+  .then(l=>{const f={};for(const [n,a,b] of l)(f[n]=f[n]||{})[a]=b;fotos=f;})
+  .catch(()=>{fotosLaeuft=null;fotos=null;}));
+}
 let R=null,zuletzt=0,schleifeLaeuft=false;
-function starte3d(){
+function starte3d(ohneFotos){
  G.zustand='laden';
  const fertig=()=>{if($('laden'))$('laden').hidden=true;G.zustand='spiel';};
  if(!window.StadtRender){if($('laden'))$('laden').hidden=false;
   /* ohne 3D (z. B. in Tests) trotzdem spielbar */
   fertig();return;}
+ if(G.einst.tier==='maximum'&&!fotos&&!ohneFotos){
+  /* Das Rennen wartet, bis die Fotos da sind; Menue oder neuer Start brechen das ab */
+  const spieler=G.spieler;if($('laden')){$('laden').hidden=false;$('laden').textContent='Loading photo textures …';}
+  fotosLaden().then(()=>{if(G.spieler!==spieler||G.zustand!=='laden')return;
+   const fehlt=!fotos;starte3d(fehlt);if(fehlt)melde(G.spieler[0],'No photo textures – playing in Ultra.','info',3200);});
+  return;}
  try{
   if(R&&weltNeu){R.weg();R=null;}
-  if(!R){const c=$('welt');R=window.StadtRender.init(c,welt,{night:G.einst.licht==='nacht',abend:G.einst.licht==='abend',tier:G.einst.tier,mobil:beruehrung});weltNeu=false;}
+  if(!R){const c=$('welt');R=window.StadtRender.init(c,welt,{night:G.einst.licht==='nacht',abend:G.einst.licht==='abend',tier:G.einst.tier,fotos,mobil:beruehrung});weltNeu=false;}
   R.strecke(G.strecke);R.resize();
  }catch(e){console.error(e);}
  fertig();
