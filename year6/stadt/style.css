@@ -407,3 +407,5 @@ body.split .inside .status span{font-size:13px;padding:4px 7px}
 body.split .inside .driveInfo{left:10px;transform:none;bottom:60px}
 body.split.beruehrung .inside .driveInfo{bottom:141px}
 @media(min-width:681px){body:not(.split) .inside .driveInfo{right:12px;left:auto;transform:none}}
+/* Turbo-Strahlen rechnet die Nachbearbeitung mit; die eigene Ebene entfaellt dann */
+body.strahlen .tempo{display:none}
