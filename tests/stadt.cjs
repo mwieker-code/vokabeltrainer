@@ -33,6 +33,9 @@ ok(!d.querySelector('.lehrkraft')&&!/Lehrkr/.test(html),'keine Hinweise fuer Leh
  ok(!/[äöüÄÖÜß]|\b(und|oder|der|die|das|nicht|Spiel|Strasse|Straße|links|rechts)\b/.test(t),'Menue und Spielflaeche ohne deutsche Texte');}
 ok(['rennen','frei'].every(m=>d.querySelector('[data-modus="'+m+'"]')),'zwei Spielarten im Menue');
 
+/* Tempo: Shader und Texturen werden vor dem Start geladen, nicht erst beim ersten Turbo */
+{const sp=fs.readFileSync(path.join(dir,'spiel.js'),'utf8'),re=fs.readFileSync(path.join(dir,'render.js'),'utf8');
+ ok(/R\.strecke\(G\.strecke\);R\.resize\(\);R\.vorwaermen\(\);/.test(sp)&&/function vorwaermen\(\)/.test(re),'Grafik wird vor dem Rennen vorgewaermt');}
 /* Modelle: jede Farbe, jeder Knochen und jede Normale ist gueltig (three.js als Modul in Node) */
 const modelle=(async()=>{const url=require('node:url');global.window=global.window||{};
  const quelle=fs.readFileSync(path.join(dir,'modelle.js'),'utf8').replace("'../schule/vendor/three.module.min.js'",JSON.stringify(url.pathToFileURL(path.join(root,'year6/schule/vendor/three.module.min.js')).href));

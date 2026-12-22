@@ -238,7 +238,10 @@ export function init(canvas,welt,opts={}){
  const tier=opts.tier||(opts.schoen===false?'performance':'quality');
  FOTO=tier==='maximum'&&opts.fotos||null;
  const maximal=!!FOTO,ultra=tier==='ultra'||tier==='maximum',schoen=tier!=='performance',night=!!opts.night,abend=night||!!opts.abend;
- const renderer=new THREE.WebGLRenderer({canvas,antialias:!opts.mobil,powerPreference:'high-performance'});
+ /* Mit Nachbearbeitung glaettet deren Zwischenbild (samples:2); das Endbild ist nur
+    ein Rechteck und braucht keine eigene, teure Kantenglaettung. */
+ const nachbild=schoen&&!opts.mobil&&(()=>{try{const g=document.createElement('canvas').getContext('webgl2'),ja=!!g?.getExtension('EXT_color_buffer_float');g?.getExtension('WEBGL_lose_context')?.loseContext();return ja;}catch(e){return false;}})();
+ const renderer=new THREE.WebGLRenderer({canvas,antialias:!opts.mobil&&!nachbild,powerPreference:'high-performance'});
  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,ultra?(opts.mobil?1.5:2):schoen?1.35:1));
  const scene=new THREE.Scene();
  const HORIZONT=night?'#354476':abend?'#eb8a88':'#c2dbec';
@@ -414,9 +417,12 @@ export function init(canvas,welt,opts={}){
   renderer.clippingPlanes=clip;
   pavement.visible=false;
   if(rain)rain.visible=false;
+  /* In der halb so feinen Spiegelung genuegen die groben Figuren */
+  const fein=[];for(const z of tribuenen)if(z.nah.visible){fein.push(z);z.nah.visible=false;z.fern.visible=true;}
+  const genau=[];for(const p of people)if(p.g.visible&&p.mesh.geometry===p.geo){genau.push(p);p.mesh.geometry=p.fern;}
   renderer.setRenderTarget(mirror);
   try{renderer.render(scene,reflected);}
-  finally{renderer.setRenderTarget(null);renderer.clippingPlanes=old;pavement.visible=true;if(rain)rain.visible=!reducedMotion.matches;}
+  finally{for(const z of fein){z.nah.visible=true;z.fern.visible=false;}for(const p of genau)p.mesh.geometry=p.geo;renderer.setRenderTarget(null);renderer.clippingPlanes=old;pavement.visible=true;if(rain)rain.visible=!reducedMotion.matches;}
  }
  // World-space shower wrapped around each camera. The two drivers see
  // the same drops at the same locations, even when travelling apart.
@@ -1570,7 +1576,8 @@ export function init(canvas,welt,opts={}){
  bogen(ZIEL,'FINISH','#E9573F');bogen(START,'START','#087D69');
  // Two batched meshes per gate. Arm vertices rotate about each fan's shoulder.
  const festivalTime={value:0};
- function fanZone(gate,seed){
+ const tribuenen=[];
+ function fanZone(gate,seed,nah=true){
   const fans=new Sammler(),lights=new Sammler(),joints=[];
   const rng=L.zufall(seed),ink='#13223b';
   const skin=['#ffc197','#9f5b39','#e89d6b','#764535','#f4c199'];
@@ -1594,7 +1601,7 @@ export function init(canvas,welt,opts={}){
      /* dieselben Figuren wie auf dem Gehweg, Arme hoch; die Arme schwingt der Shader */
      const stil=Math.floor(rng()*8),pivot=1.384,root=mat(x,KANTE,z,scale,scale,scale,0,-sign*Math.PI/2);
      const j={pelvis:0,body:1,head:2,eyes:3,limbs:[-1,1].map((s,k)=>({s,hip:4+k*6,knee:5+k*6,foot:6+k*6,shoulder:7+k*6,elbow:8+k*6,hand:9+k*6}))};
-     const N=M.figur(stil,{haut:tone,haar:['#3d2924','#c77d37','#1c1716','#7b4a2e'][Math.floor(rng()*4)],hemd:top,hose:['#283044','#3c4a63','#5a4a3e','#2c3b34'][i%4]},j,{fein:ultra?.4:.2,sitzt:true});
+     const N=M.figur(stil,{haut:tone,haar:['#3d2924','#c77d37','#1c1716','#7b4a2e'][Math.floor(rng()*4)],hemd:top,hose:['#283044','#3c4a63','#5a4a3e','#2c3b34'][i%4]},j,{fein:nah?(ultra?.4:.2):.06,sitzt:true});
      fans.netz(N,root,(p,n,k)=>{/* Arm um die Schulter nach oben, Ellbogen leicht gebeugt */
       const sh=N.si[k*4],eb=N.si[k*4+1],t=N.sw[k*4+1];let arm=0,el=0,q=0;
       for(const [kn,g] of [[sh,1-t],[eb,t]])for(const l of j.limbs)if(kn>=l.shoulder&&kn<=l.hand){arm+=g;q=l.s;if(kn>=l.elbow)el+=g;}
@@ -1634,7 +1641,8 @@ export function init(canvas,welt,opts={}){
   };
   const crowd=fans.mesh(crowdMat);
   crowd.geometry.setAttribute('joint',new THREE.Float32BufferAttribute(joints,3));
-  gate.add(crowd,lights.mesh(new THREE.MeshBasicMaterial({vertexColors:true})));
+  if(nah){gate.add(lights.mesh(new THREE.MeshBasicMaterial({vertexColors:true})));tribuenen.push({gate,nah:crowd,fern:fanZone(gate,seed,false)});}
+  crowd.visible=nah;gate.add(crowd);return crowd;
  }
  if(schoen){fanZone(START,48829);fanZone(ZIEL,92852);}
  /* Startampel */
@@ -1897,8 +1905,8 @@ export function init(canvas,welt,opts={}){
    lichtMat=new THREE.MeshPhongMaterial({vertexColors:true,shininess:100,specular:0xffffff,emissive:abend?0x2a2320:0x14110f});
   const wer=['kompakt','limousine','gelaende','kombi','transporter','kompakt','taxi','limousine'],gruppen=new Map();
   welt.autos.forEach((a,i)=>{const typ=wer[i%wer.length];if(!gruppen.has(typ))gruppen.set(typ,[]);gruppen.get(typ).push(a);});
-  for(const [typ,l] of gruppen){const g=M.auto(typ,ultra?1:schoen?.6:.4);
-   for(const [k,m] of [['lack',lackMat],['teile',teilMat],['glas',glasMat],['licht',lichtMat]]){
+  for(const [typ,alle] of gruppen){const g=M.auto(typ,ultra?1:schoen?.6:.4);
+   for(const [k,m] of [['lack',lackMat],['teile',teilMat],['glas',glasMat],['licht',lichtMat]])for(const a0 of alle){const l=[a0];
     const o=new THREE.InstancedMesh(g[k],m,l.length);
     /* geparkt in Fahrtrichtung (Linksverkehr) */
     l.forEach((a,i)=>{const kn=welt.knoten[welt.kanten[a.kante].a],seite=a.quer?a.x-kn.x:a.z-kn.z;
@@ -2160,14 +2168,15 @@ export function init(canvas,welt,opts={}){
   const target=new THREE.WebGLRenderTarget(1,1,{depthTexture:new THREE.DepthTexture(1,1),samples:2,type:THREE.HalfFloatType});
   const screen=new THREE.Scene(),lens=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
   const uniforms={rgbTex:{value:target.texture},depthTex:{value:target.depthTexture},
-   pixel:{value:new THREE.Vector2()},extent:{value:new THREE.Vector2()},pace:{value:0}};
+   pixel:{value:new THREE.Vector2()},extent:{value:new THREE.Vector2()},pace:{value:0},strahl:{value:0}};
+  const strahlen=[0,0];let strahlZeit=0;
   const fx=new THREE.ShaderMaterial({uniforms,
    vertexShader:`varying vec2 coord;
     void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}`,
    fragmentShader:`varying vec2 coord;
     uniform sampler2D rgbTex,depthTex;
     uniform vec2 pixel,extent;
-    uniform float pace;
+    uniform float pace,strahl;
     vec3 surface(vec2 uv){
      float d=texture2D(depthTex,uv).r;
      return vec3((uv-.5)*extent,-1.)*90./(900.-d*899.9);
@@ -2176,15 +2185,16 @@ export function init(canvas,welt,opts={}){
      vec2 off=coord-vec2(.5,.53);
      vec3 p=surface(coord);
      vec3 n=normalize(cross(dFdx(p),dFdy(p)));
+     bool nah=p.z>-60.;   // dahinter ist die Abdunklung ohnehin null
      vec2 dir=vec2(.82,.57);
      float shade=0.;
      vec3 scatter=vec3(0.);
      for(int i=0;i<12;i++){
       float r=(float(i)+1.)/12.;
       vec2 uv=coord+dir*(.035+.91*r*r)/(extent*max(.6,-p.z));
-      vec3 d=surface(uv)-p;
+      if(nah){vec3 d=surface(uv)-p;
       float len=length(d);
-      shade+=max(0.,dot(n,d)-.006-.12*len)/(.002+len)*(1.-smoothstep(.14,1.24,len));
+      shade+=max(0.,dot(n,d)-.006-.12*len)/(.002+len)*(1.-smoothstep(.14,1.24,len));}
       vec3 tap=texture2D(rgbTex,coord+dir*pixel*(1.4+16.*r*r)).rgb;
       scatter+=max(tap-.69,0.)*(1.-.6*r);
       dir=mat2(-.737,.676,-.676,-.737)*dir;
@@ -2202,12 +2212,20 @@ export function init(canvas,welt,opts={}){
      c*=1.-.36*dot(off,off);
      gl_FragColor=vec4(c,1.);
      #include <colorspace_fragment>
+     if(strahl>.003){/* Strahlen beim Turbo: alle 9 Grad eine .6 Grad breite Linie */
+      vec2 q=(coord-vec2(.5,.45))*extent;
+      float w=fract(atan(q.x,q.y)/.15707963),r=length(q)/length(extent*vec2(.5,.55));
+      float kante=fwidth(q.x)*6.3662/max(length(q),.001);
+      float linie=smoothstep(0.,kante,w)*(1.-smoothstep(.0667,.0667+kante,w));
+      gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(1.),.1265*strahl*linie*clamp((r-.32)/.43,0.,1.));
+     }
     }`
   });
   const plane=new THREE.Mesh(new THREE.PlaneGeometry(2,2),fx);screen.add(plane);
   const calm=window.matchMedia('(prefers-reduced-motion: reduce)');
   return {
-   draw(kart,split=false){
+   draw(kart,split=false,i=0,dt=.016){
+    strahlen[i]+=Math.max(-dt*4,Math.min(dt*4,(kart?.boost>0&&!calm.matches?1:0)-strahlen[i]));uniforms.strahl.value=strahlen[i];
     // Offscreen buffers use local UVs. The final pass restores the player's viewport.
     const w=split?Math.ceil(canvas.width/2):canvas.width,h=canvas.height;
     target.setSize(w,h);
@@ -2221,7 +2239,7 @@ export function init(canvas,welt,opts={}){
    dispose(){target.dispose();plane.geometry.dispose();fx.dispose();}
   };
  }
- const finish=schoen&&!opts.mobil&&renderer.extensions.has('EXT_color_buffer_float')?finishLine():null;
+ const finish=nachbild&&renderer.extensions.has('EXT_color_buffer_float')?finishLine():null;
  const KART=[kart('#FF382A',1),kart('#168AFF',2)];
  KART.forEach(k=>k.visible=false);
  // A camera-relative 3D steering assembly. Reuse it for each viewport.
@@ -2347,6 +2365,11 @@ export function init(canvas,welt,opts={}){
    geo=M.figur(style,o,{pelvis,body,head,eyes,limbs},{fein:ultra?.9:schoen?.51:.15,sitzt:seated,schirm:!seated&&night&&style===3}).geometrie(true);
    cast.set(key,geo);
   }
+  let fern=cast.get(key+'-fern');
+  if(!fern){
+   fern=!schoen?geo:M.figur(style,o,{pelvis,body,head,eyes,limbs},{fein:.2,sitzt:seated,schirm:!seated&&night&&style===3}).geometrie(true);
+   cast.set(key+'-fern',fern);
+  }
   const mesh=new THREE.SkinnedMesh(geo,cloth);
   mesh.add(bones[0]);mesh.bind(new THREE.Skeleton(bones));mesh.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,1,0),1.54);mesh.receiveShadow=schoen;
   g.add(mesh);
@@ -2355,7 +2378,7 @@ export function init(canvas,welt,opts={}){
   }
   const size=(o.kind?.755:.97)+.04*Math.sin(id*3);
   g.scale.set(width*size,size,size);scene.add(g);
-  return {g,bones,limbs,body,head,eyes,pelvis,style,size,seated,id};
+  return {g,bones,limbs,body,head,eyes,pelvis,style,size,seated,id,mesh,geo,fern};
  }
  function dog(){
   const g=new THREE.Group(),coat='#bb723e',white='#ffead6',b=new Sammler();
@@ -2426,6 +2449,7 @@ export function init(canvas,welt,opts={}){
      p.pet.legs.forEach((leg,i)=>leg.rotation.x=(i===1||i===2?1:-1)*.52*Math.cos(phase*2));
     }
    }else{g.visible=nearby(g.position.x,g.position.z,32);if(!g.visible)continue;}
+   p.mesh.geometry=nearby(g.position.x,g.position.z,22)?p.geo:p.fern;
    const sway=seated?.03:Math.sin(phase),wave=Math.cos(phase);
    bones[p.pelvis].position.y=seated?.91:.862+.046*wave*wave;
    bones[p.pelvis].rotation.y=.086*sway;
@@ -2533,6 +2557,7 @@ export function init(canvas,welt,opts={}){
  let zuletzt=0;
  // Sustained frame time only. Ignore pauses, replays and first-frame compilation.
  let scaleFactor=1,frames=0,totalMs=0,lastMs=0;
+ let ruhe=0,warte=3;
  function adapt(active){
   const now=performance.now(),ms=now-lastMs;lastMs=active?now:0;
   if(!active||ms<3||ms>250)return;
@@ -2540,7 +2565,12 @@ export function init(canvas,welt,opts={}){
   if(++frames<100)return;
   const avg=totalMs/frames;
   frames=totalMs=0;
-  const next=avg>34?Math.max(.7,scaleFactor-.1):avg<19?Math.min(1,scaleFactor+.1):scaleFactor;
+  /* Jede Aenderung legt die Bildpuffer neu an und ruckelt. Nach einem Schritt nach unten
+     darum erst nach laengerer Ruhe wieder hoch, bei Wiederholung doppelt so lange. */
+  if(avg<19)ruhe++;else ruhe=0;
+  let next=scaleFactor;
+  if(avg>34){next=Math.max(.7,scaleFactor-.1);if(next!==scaleFactor){warte=Math.min(64,warte*2);ruhe=0;}}
+  else if(scaleFactor<1&&ruhe>=warte){next=Math.min(1,scaleFactor+.1);ruhe=0;}
   if(next!==scaleFactor){scaleFactor=next;resize();}
  }
  function resize(){const w=canvas.clientWidth||300,h=canvas.clientHeight||300;const ratio=Math.min(window.devicePixelRatio||1,ultra?(opts.mobil?1.5:2):schoen?1.35:1,Math.sqrt((ultra?3400000:schoen?2100000:1200000)/(w*h)))*scaleFactor;
@@ -2548,7 +2578,7 @@ export function init(canvas,welt,opts={}){
   renderer.setSize(w,h,false);}
  function kamera(v,aspect){
   camera.position.fromArray(v.cam);camera.lookAt(...v.ziel);camera.rotateZ(v.roll||0);
-  himmel.position.copy(camera.position);
+  himmel.position.copy(camera.position);himmel.updateMatrixWorld();
   const fov=Math.min(100,(v.fov||70)+Math.max(0,0.78-aspect)*55);if(camera.aspect!==aspect||Math.abs(camera.fov-fov)>0.01){camera.aspect=aspect;camera.fov=fov;camera.updateProjectionMatrix();}
  }
  function frame(st){
@@ -2572,6 +2602,7 @@ export function init(canvas,welt,opts={}){
   });
   const nearby=(x,z,r)=>(st.views||[]).some(v=>(v.cam[0]-x)**2+(v.cam[2]-z)**2<r*r);
   for(const room of displays)room.visible=nearby(room.position.x,room.position.z,ultra?65:39);
+  for(const z of tribuenen){z.nah.visible=nearby(z.gate.position.x,z.gate.position.z,38);z.fern.visible=!z.nah.visible;}
   leuteSchritt(t,nearby,st.karts);
   /* Ampeln: Nord-Sued und Ost-West wechseln sich ab */
   const zyk=t%16,ns=zyk<6?'g':zyk<8?'y':zyk<14?'r':'r',ew=zyk<6?'r':zyk<8?'r':zyk<14?'g':'y';
@@ -2587,10 +2618,11 @@ export function init(canvas,welt,opts={}){
   const arrow=i=>{
    const p=st.arrows?st.arrows[i]:st.pfeil;
    PFEIL.visible=!!p;
-   if(p){PFEIL.position.set(p.x,3.2+Math.sin(t*4)*.3,p.z);PFEIL.rotation.y=-p.h;}
+   if(p){PFEIL.position.set(p.x,3.2+Math.sin(t*4)*.3,p.z);PFEIL.rotation.y=-p.h;PFEIL.updateMatrixWorld();}
   };
   const views=st.views||[];
   reflectRoad.value=!!mirror;
+  scene.matrixWorldAutoUpdate=false;scene.updateMatrixWorld();
   if(views.length>1){
    renderer.setScissorTest(true);
    views.forEach((v,i)=>{
@@ -2600,19 +2632,67 @@ export function init(canvas,welt,opts={}){
     cockpit.visible=false;
     KART.forEach(m=>{m.userData.k.visible=true;});
     wetPass(true);
-    cabin(v,st);
+    cabin(v,st);if(cockpit.visible)cockpit.updateMatrixWorld();
     arrow(i);
     KART.forEach((m,j)=>{m.userData.marke.visible=j!==i;});
     renderer.setViewport(i*w/2,0,w/2,h);renderer.setScissor(i*w/2,0,w/2,h);
-    if(finish)finish.draw(st.karts?.[i],true);else renderer.render(scene,camera);
+    if(finish)finish.draw(st.karts?.[i],true,i,dt);else renderer.render(scene,camera);
    });
    renderer.setScissorTest(false);renderer.setViewport(0,0,w,h);return;
   }
   KART.forEach(m=>{m.userData.marke.visible=false;});
-  if(views[0]){kamera(views[0],w/h);PFEIL.visible=false;wetPass();cabin(views[0],st);arrow(0);if(finish)finish.draw(st.karts?.[0]);else renderer.render(scene,camera);}
+  if(views[0]){kamera(views[0],w/h);PFEIL.visible=false;wetPass();cabin(views[0],st);if(cockpit.visible)cockpit.updateMatrixWorld();arrow(0);if(finish)finish.draw(st.karts?.[0],false,0,dt);else renderer.render(scene,camera);}
  }
- function weg(){spiegelung?.dispose();mirror?.dispose();finish?.dispose();umgebung.dispose();rauchMat.dispose();sonne.shadow.dispose();scene.traverse(o=>{if(o.isInstancedMesh)o.dispose();o.skeleton?.dispose();if(o.geometry)o.geometry.dispose();const m=o.material;(Array.isArray(m)?m:m?[m]:[]).forEach(x=>{for(const k of ['map','normalMap','roughnessMap'])x[k]?.dispose();x.emissiveMap?.dispose();x.bumpMap?.dispose();x.dispose();});});renderer.dispose();}
- return {proben:()=>({leute:people.filter(p=>!p.seated&&p.id<16).map(p=>[p.g.position.x,p.g.position.z,p.g.rotation.y,p.style]),baeume}),frame,resize,strecke,renderer,weg,partikel,atlas:{genutzt:AG.y+AG.zeile,hoehe:AG.c.height}};
+ /* ===== Tempo: grosse Netze in Stuecke, Kart-Teile buendeln, alles vorwaermen ===== */
+ /* Ein Netz ueber die ganze Stadt wird immer ganz gezeichnet. In Feldern von 80 m faellt weg,
+    was nicht im Blick ist, und Nahes wird zuerst gezeichnet. Die Ecken bleiben gemeinsam. */
+ function stueckeln(o){
+  const g=o.geometry,P=g.attributes.position.array,n=g.index?g.index.count:g.attributes.position.count,I=g.index?.array,felder=new Map();
+  for(let i=0;i<n;i+=3){const a=I?I[i]:i,b=I?I[i+1]:i+1,c=I?I[i+2]:i+2;
+   const k=Math.floor((P[a*3]+P[b*3]+P[c*3])/240)*100+Math.floor((P[a*3+2]+P[b*3+2]+P[c*3+2])/240);
+   let f=felder.get(k);if(!f)felder.set(k,f=[]);f.push(a,b,c);}
+  for(const f of felder.values()){
+   const t=new THREE.BufferGeometry();for(const k in g.attributes)t.setAttribute(k,g.attributes[k]);t.setIndex(f);
+   const box=new THREE.Box3();for(const i of f)box.expandByPoint(_v.set(P[i*3],P[i*3+1],P[i*3+2]));t.boundingBox=box;t.boundingSphere=box.getBoundingSphere(new THREE.Sphere());
+   const m=new THREE.Mesh(t,o.material);m.castShadow=o.castShadow;m.receiveShadow=o.receiveShadow;m.renderOrder=o.renderOrder;m.matrixAutoUpdate=false;scene.add(m);}
+  scene.remove(o);
+ }
+ for(const o of scene.children.slice())if(o.isMesh&&!o.isInstancedMesh&&!o.isSkinnedMesh&&o!==pavement&&!o.children.length&&!o.geometry.morphAttributes.position&&(o.geometry.index?.count||o.geometry.attributes.position.count)>24000&&o.geometry.boundingSphere?.radius>90&&o.geometry.boundingSphere.radius<420)stueckeln(o);
+ /* Unbewegte Teile einer Gruppe mit gleichem Material zu einem Netz vereinen */
+ function buendeln(gruppe,fest){
+  for(const c of gruppe.children.slice())if(c.isGroup&&!fest.has(c))buendeln(c,fest);
+  for(const c of gruppe.children.slice())if(c.isGroup&&fest.has(c))buendeln(c,fest);
+  const je=new Map();
+  for(const c of gruppe.children){if(!c.isMesh||c.isInstancedMesh||c.isSkinnedMesh||fest.has(c)||c.children.length||!c.visible||Array.isArray(c.material)||c.renderOrder)continue;
+   c.updateMatrix();if(c.matrix.determinant()<=0)continue;
+   const k=c.material.uuid+'/'+Object.keys(c.geometry.attributes).sort().join()+c.receiveShadow+c.castShadow;if(!je.has(k))je.set(k,[]);je.get(k).push(c);}
+  for(const l of je.values()){if(l.length<2)continue;
+   const neu={};for(const k in l[0].geometry.attributes)neu[k]=[];
+   for(const c of l){const g=(c.geometry.index?c.geometry.toNonIndexed():c.geometry.clone()).applyMatrix4(c.matrix);for(const k in neu){const a=g.attributes[k].array;for(let i=0;i<a.length;i++)neu[k].push(a[i]);}}
+   const g=new THREE.BufferGeometry();for(const k in neu)g.setAttribute(k,new THREE.Float32BufferAttribute(neu[k],l[0].geometry.attributes[k].itemSize));
+   const m=new THREE.Mesh(g,l[0].material);m.receiveShadow=l[0].receiveShadow;m.castShadow=l[0].castShadow;l.forEach(c=>gruppe.remove(c));gruppe.add(m);}
+ }
+ for(const k of KART){const u=k.userData;buendeln(k,new Set([u.helm,u.flamme,u.reflex,u.sch,u.marke,...u.raeder,...u.lenk].filter(o=>o?.isObject3D)));}
+ /* Einmal alles zeichnen (winzig, unsichtbar): Shader sind uebersetzt, Texturen und Netze
+    liegen auf der Grafikkarte, bevor das Rennen beginnt. */
+ let warm=false;
+ function vorwaermen(){
+  if(warm)return;warm=true;
+  for(let i=0;i<48;i++)staub(0,-40,0);
+  const alt=[];
+  scene.traverse(o=>{alt.push([o,o.visible,o.frustumCulled]);o.visible=true;o.frustumCulled=false;
+   for(const m of Array.isArray(o.material)?o.material:o.material?[o.material]:[])for(const k in m)if(m[k]?.isTexture&&!m[k].isRenderTargetTexture)try{renderer.initTexture(m[k]);}catch(e){}});
+  const ziel=new THREE.WebGLRenderTarget(8,8,{type:nachbild?THREE.HalfFloatType:THREE.UnsignedByteType});
+  try{
+   scene.matrixWorldAutoUpdate=true;
+   if(finish){renderer.setRenderTarget(ziel);renderer.render(scene,camera);}
+   else{renderer.setRenderTarget(null);renderer.setScissorTest(true);renderer.setScissor(0,0,1,1);renderer.render(scene,camera);renderer.setScissorTest(false);}
+   if(mirror){const p=pavement.visible;pavement.visible=false;renderer.clippingPlanes=clip;renderer.setRenderTarget(ziel);renderer.render(scene,camera);renderer.clippingPlanes=[];pavement.visible=p;}
+  }finally{renderer.setRenderTarget(null);renderer.clippingPlanes=[];ziel.dispose();for(const [o,v,f] of alt){o.visible=v;o.frustumCulled=f;}rauch.forEach(r=>r.visible=false);
+   if(schoen)renderer.shadowMap.needsUpdate=true;}
+ }
+ function weg(){for(const g of cast.values())g.dispose();for(const z of tribuenen){z.nah.geometry.dispose();z.fern.geometry.dispose();}spiegelung?.dispose();mirror?.dispose();finish?.dispose();umgebung.dispose();rauchMat.dispose();sonne.shadow.dispose();scene.traverse(o=>{if(o.isInstancedMesh)o.dispose();o.skeleton?.dispose();if(o.geometry)o.geometry.dispose();const m=o.material;(Array.isArray(m)?m:m?[m]:[]).forEach(x=>{for(const k of ['map','normalMap','roughnessMap'])x[k]?.dispose();x.emissiveMap?.dispose();x.bumpMap?.dispose();x.dispose();});});renderer.dispose();}
+ return {strahlen:!!finish,vorwaermen,proben:()=>({leute:people.filter(p=>!p.seated&&p.id<16).map(p=>[p.g.position.x,p.g.position.z,p.g.rotation.y,p.style]),baeume}),frame,resize,strecke,renderer,weg,partikel,atlas:{genutzt:AG.y+AG.zeile,hoehe:AG.c.height}};
 }
 window.StadtRender={init};
 window.dispatchEvent(new Event('stadtrender'));

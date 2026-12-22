@@ -290,6 +290,9 @@ function melde(s,text,art,ms){
  const h=$('halb'+s.i);if(!h)return;const m=h.querySelector('.meldung');if(!m)return;
  m.textContent=text;m.className='meldung '+(art||'');m.hidden=false;clearTimeout(s.meldUhr);s.meldUhr=setTimeout(()=>{m.hidden=true;},ms||1800);
 }
+/* Text nur setzen, wenn er sich geaendert hat (spart Layout in jedem Bild) */
+const texte=new WeakMap();
+function schreibe(h,wahl,text){let m=texte.get(h);if(!m)texte.set(h,m={});const e=m[wahl]||(m[wahl]={el:h.querySelector(wahl)});if(e.text===text&&e.el.textContent===text)return false;e.text=text;e.el.textContent=text;return true;}
 function statusAnzeige(){
  for(const s of G.spieler){const h=$('halb'+s.i);if(!h)continue;
   h.classList.toggle('inside',s.view==='cockpit'&&!G.vorschau&&s.zeit==null);
@@ -300,10 +303,9 @@ function statusAnzeige(){
   }
   tacho.classList.toggle('boost',s.kart.boost>0);
   const z=s.zeit!=null?s.zeit:Math.max(0,G.renn);
-  h.querySelector('.s-zeit').textContent=L.zeitText(z);
-  if(s.nav)h.querySelector('.s-fehler').textContent='✗ '+s.nav.fehler;
-  h.querySelector('.s-turbo').textContent='⚡'.repeat(s.kart.ladung)||'⚡ 0';
-  h.querySelector('.s-turbo').classList.toggle('leer',!s.kart.ladung);
+  schreibe(h,'.s-zeit',L.zeitText(z));
+  if(s.nav)schreibe(h,'.s-fehler','✗ '+s.nav.fehler);
+  if(schreibe(h,'.s-turbo','⚡'.repeat(s.kart.ladung)||'⚡ 0'))h.querySelector('.s-turbo').classList.toggle('leer',!s.kart.ladung);
   const pl=h.querySelector('.s-platz');
   if(pl){if(G.spieler.length<2||!s.nav||!G.laeuft){pl.hidden=true;}
    else if(G.t>s.platzUhr){s.platzUhr=G.t+0.3;const o=G.spieler[1-s.i];
@@ -634,6 +636,7 @@ function changeCamera(i){
 const nextView=v=>({chase:'low',low:'cockpit',cockpit:'chase'}[v]||'chase');
 
 /* ---------------- Kamera ---------------- */
+const ruheWunsch=window.matchMedia?.('(prefers-reduced-motion: reduce)');
 function kamera(s,dt){
  const k=s.kart,c=s.cam||(s.cam={yaw:k.h,x:k.x,z:k.z,fov:70});
  /* nach dem Ziel: langsam um den Kart herum */
@@ -641,7 +644,7 @@ function kamera(s,dt){
   let r=6.5;
   for(let d=1;d<6.5;d+=.3)if(!L.frei(welt,k.x+Math.sin(a)*d,k.z-Math.cos(a)*d,.3)){r=Math.max(1.7,d-.4);break;}return {cam:[k.x+Math.sin(a)*r,3.2,k.z-Math.cos(a)*r],ziel:[k.x,1.0,k.z],fov:62};}
  // Blick in die Kurve, sanftes Ausfedern hinter Hindernissen.
- const ruhig=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+ const ruhig=ruheWunsch?.matches;
  const v=Math.max(0,k.v),kurve=k.lenk*Math.min(1,v/12);
  const folge=rate=>1-Math.exp(-rate*dt);
  c.yaw+=L.winkel(k.h-c.yaw)*folge(5+v*0.26);
@@ -800,7 +803,8 @@ function starte3d(ohneFotos){
  try{
   if(R&&weltNeu){R.weg();R=null;}
   if(!R){const c=$('welt');R=window.StadtRender.init(c,welt,{night:G.einst.licht==='nacht',abend:G.einst.licht==='abend',tier:G.einst.tier,fotos,mobil:beruehrung});weltNeu=false;}
-  R.strecke(G.strecke);R.resize();
+  R.strecke(G.strecke);R.resize();R.vorwaermen();
+  document.body.classList.toggle('strahlen',R.strahlen);
  }catch(e){console.error(e);}
  fertig();
  if(!schleifeLaeuft){schleifeLaeuft=true;zuletzt=uhr();requestAnimationFrame(schleife);}
