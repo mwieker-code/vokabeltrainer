@@ -341,7 +341,7 @@ export function init(canvas,welt,opts={}){
   himmelTex.wrapT=THREE.ClampToEdgeWrapping;
   const m=new THREE.Mesh(new THREE.SphereGeometry(790,48,36),
    new THREE.MeshBasicMaterial({map:himmelTex,side:THREE.BackSide,fog:false,depthWrite:false}));
-  m.renderOrder=-5;himmel.add(m);
+  m.renderOrder=9;himmel.add(m);   // zuletzt: nur dort rechnen, wo wirklich Himmel zu sehen ist
   const sonnenbild=leinwand(512,512,(g,w,h)=>{
    const v=g.createRadialGradient(256,256,0,256,256,255);
    for(const [t,f] of [[0,'#ffffee'],[0.14,'#fff6cb'],[0.145,'#ffd182aa'],[0.34,'#ffa75155'],[1,'#ffb45100']])v.addColorStop(t,f);
@@ -404,6 +404,7 @@ export function init(canvas,welt,opts={}){
  const project=new THREE.Matrix4(),look=new THREE.Vector3();
  const reflectRoad={value:false};
  let pavement;
+ let spiegelbar=[];
  function wetPass(split=false){
   if(!mirror)return;
   reflected.copy(camera);
@@ -420,9 +421,18 @@ export function init(canvas,welt,opts={}){
   /* In der halb so feinen Spiegelung genuegen die groben Figuren */
   const fein=[];for(const z of tribuenen)if(z.nah.visible){fein.push(z);z.nah.visible=false;z.fern.visible=true;}
   const genau=[];for(const p of people)if(p.g.visible&&p.mesh.geometry===p.geo){genau.push(p);p.mesh.geometry=p.fern;}
+  /* Was man im nassen Asphalt nicht erkennt, wird dort nicht gezeichnet (ausgemessen:
+     kein sichtbarer Unterschied): Fernes im Dunst und ferne Baeume. */
+  const fort=[],q=reflected.position;
+  /* Steht die Schattenkarte noch aus, entsteht sie in diesem Durchgang: dann alles zeichnen */
+  if(!renderer.shadowMap.needsUpdate)for(const p of spiegelbar){if(!p.o.visible)continue;const d=Math.hypot(p.m.x-q.x,p.m.z-q.z)-p.r;if(d>p.weit){p.o.visible=false;fort.push(p.o);}}
+  /* Die Strasse liegt unter dem Horizont; die Spiegelung wird an derselben Bildstelle
+     abgelesen. Darueber genuegt ein Rand fuer Wellen und Schraeglage. */
+  camera.getWorldDirection(look);const neig=look.y/Math.max(.05,Math.hypot(look.x,look.z)),hor=.5-neig/(2*Math.tan(camera.fov*Math.PI/360)),y1=Math.max(1,Math.min(mirror.height,Math.ceil((hor+.24)*mirror.height)));
+  mirror.scissorTest=true;mirror.scissor.set(0,0,mirror.width,y1);
   renderer.setRenderTarget(mirror);
   try{renderer.render(scene,reflected);}
-  finally{for(const z of fein){z.nah.visible=true;z.fern.visible=false;}for(const p of genau)p.mesh.geometry=p.geo;renderer.setRenderTarget(null);renderer.clippingPlanes=old;pavement.visible=true;if(rain)rain.visible=!reducedMotion.matches;}
+  finally{for(const o of fort)o.visible=true;for(const z of fein){z.nah.visible=true;z.fern.visible=false;}for(const p of genau)p.mesh.geometry=p.geo;renderer.setRenderTarget(null);renderer.clippingPlanes=old;pavement.visible=true;if(rain)rain.visible=!reducedMotion.matches;}
  }
  // World-space shower wrapped around each camera. The two drivers see
  // the same drops at the same locations, even when travelling apart.
@@ -543,7 +553,8 @@ export function init(canvas,welt,opts={}){
   for(const e of welt.kanten){const p=welt.knoten[e.a],q=welt.knoten[e.b];const n=4;
    for(let i=0;i<n;i++){const t1=H+(A-2*H)*i/n,t2=H+(A-2*H)*(i+1)/n;
     if(e.quer)fl(p.x-H-0.5,p.z+t1,p.x+H+0.5,p.z+t2);else fl(p.x+t1,p.z-H-0.5,p.x+t2,p.z+H+0.5);}}
-  pavement=a.mesh(road);scene.add(pavement);}
+  /* nach allem, was darauf steht: der aufwendige Asphalt rechnet dann nur sichtbare Pixel */
+  pavement=a.mesh(road);pavement.renderOrder=5;scene.add(pavement);}
  const GW=new Sammler(),ZO=new Sammler(),GR=new Sammler();
  const KANTE=0.15;
  function sockel(x1,z1,x2,z2,ziel,farbe){ziel.quader(x1,0,z1,x2,KANTE,z2,farbe||'#FFFFFF','welt');S.quader(x1-0.05,0,z1-0.05,x2+0.05,KANTE-0.01,z2+0.05,'#9A978F');}
@@ -1711,6 +1722,7 @@ export function init(canvas,welt,opts={}){
    const form=l[0].art+l[0].nr;if(!formen.has(form))formen.set(form,M.baum(l[0].art,l[0].nr,fein));
    const g=formen.get(form),holz=new THREE.InstancedMesh(g.holz,holzMat,l.length),laub=new THREE.InstancedMesh(g.laub,laubMat,l.length);
    l.forEach((b,i)=>{const m=mat(b.x,KANTE,b.z,b.gr,b.gr,b.gr,0,b.dreh);holz.setMatrixAt(i,m);laub.setMatrixAt(i,m);laub.setColorAt(i,_c.set(b.ton).multiplyScalar(night?1.75:1.5));});
+   holz.userData.baum=laub.userData.baum=true;
    for(const o of [holz,laub]){o.castShadow=schoen;o.receiveShadow=schoen&&o===holz;o.computeBoundingSphere();scene.add(o);}
   }
  }
@@ -2675,6 +2687,10 @@ export function init(canvas,welt,opts={}){
  for(const k of KART){const u=k.userData;buendeln(k,new Set([u.helm,u.flamme,u.reflex,u.sch,u.marke,...u.raeder,...u.lenk].filter(o=>o?.isObject3D)));}
  /* Einmal alles zeichnen (winzig, unsichtbar): Shader sind uebersetzt, Texturen und Netze
     liegen auf der Grafikkarte, bevor das Rennen beginnt. */
+ if(mirror)spiegelbar=scene.children.filter(o=>(o.isMesh)&&!o.isSkinnedMesh&&o!==pavement&&o.material.fog!==false).map(o=>{
+  if(o.isInstancedMesh){if(!o.boundingSphere)o.computeBoundingSphere();}else if(!o.geometry.boundingSphere)o.geometry.computeBoundingSphere();
+  const s=o.isInstancedMesh?o.boundingSphere:o.geometry.boundingSphere;o.updateMatrix();
+  return {o,m:o.isInstancedMesh?s.center:s.center.clone().applyMatrix4(o.matrix),r:s.radius,weit:o.userData.baum?70:120};}).filter(p=>p.r<130);
  let warm=false;
  function vorwaermen(){
   if(warm)return;warm=true;
