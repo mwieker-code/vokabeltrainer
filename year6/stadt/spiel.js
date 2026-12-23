@@ -36,7 +36,7 @@ function sprich(text,i,vorne){
 /* ---------------- Einstellungen ---------------- */
 const wert=n=>{const e=document.querySelector('input[name="'+n+'"]:checked');return e?e.value:null;};
 function einstellungen(){
- const e={profile:wert('profile')||'sport',view:wert('view')||'chase',vibration:$('vibration').checked,licht:wert('licht')||'tag',spieler:Number(wert('spieler')||1),laenge:wert('laenge')||'mittel',ansage:wert('ansage')||'beides',
+ const e={line:$('line').checked,profile:wert('profile')||'sport',view:wert('view')||'chase',vibration:$('vibration').checked,licht:wert('licht')||'tag',spieler:Number(wert('spieler')||1),laenge:wert('laenge')||'mittel',ansage:wert('ansage')||'beides',
   mischen:!!($('mischen')&&$('mischen').checked),autogas:!!($('autogas')&&$('autogas').checked),tafel:!!($('tafel')&&$('tafel').checked),
   musik:!$('musikAn')||$('musikAn').checked,tier:wert('tier')||'quality',
   erinnerung:!$('erinnerung')||$('erinnerung').checked,profi:!!($('profi')&&$('profi').checked),
@@ -47,6 +47,7 @@ function einstellungenLaden(){
  const e=(laden().einst)||{};
  const setze=(n,v)=>{const x=document.querySelector('input[name="'+n+'"][value="'+v+'"]');if(x)x.checked=true;};
  setze('tier',e.tier||(e.schoen===false?'performance':'quality'));
+ $('line').checked=!!e.line;
  if(e.profile)setze('profile',e.profile);
  if(e.view)setze('view',e.view);
  if(e.vibration!=null)$('vibration').checked=e.vibration;
@@ -301,7 +302,10 @@ function statusAnzeige(){
    tacho.dataset.v=kmh;tacho.firstElementChild.textContent=kmh;
    tacho.style.setProperty('--speed',Math.min(1,kmh/(L.VBOOST*3.6)));
   }
-  tacho.classList.toggle('boost',s.kart.boost>0);
+  tacho.classList.toggle('boost',s.kart.boost>0||s.kart.exitBoost>0||s.kart.sling>0);
+  const rpm=Math.round(s.kart.rpm/100)*100;
+  schreibe(h,'.rev',(s.kart.v<-.2?'R':s.kart.gear)+' · '+rpm+' rpm');
+  tacho.style.setProperty('--rpm',rpm/8800);
   const z=s.zeit!=null?s.zeit:Math.max(0,G.renn);
   schreibe(h,'.s-zeit',L.zeitText(z));
   if(s.nav)schreibe(h,'.s-fehler','✗ '+s.nav.fehler);
@@ -324,7 +328,9 @@ function countdownAnzeige(){
 function navEreignisse(s,ev,end=G.renn,step=0){
  for(const e of ev){
   if(e.art==='richtig'){
-   const k=s.kart,perfect=s.clean&&k.v>=8&&!k.rutscht;
+   const k=s.kart,exit=welt.knoten[s.nav.gerade.nach],origin=welt.knoten[s.nav.gerade.von];
+   const aligned=(Math.sin(k.h)*(exit.x-origin.x)-Math.cos(k.h)*(exit.z-origin.z))/L.A;
+   const perfect=s.clean&&k.v>=8&&!k.rutscht&&!k.contact&&aligned>.88&&Math.abs(k.drift)<.12;
    k.ladung=Math.min(3,k.ladung+1);
    if(perfect){
     s.corners++;k.charge+=.5;
@@ -505,16 +511,18 @@ function padLesen(){
 function eingabe(i){
  const n=G.spieler.length,p=PAD.stand,c=n>1?p[i]:(p.length?p[0]:null);
  const k=t=>tasten.has(t);
- let lenk=0,gas=0,bremse=0,boost=false;
+ let lenk=0,gas=0,bremse=0,boost=false,device='keys';
+ let hand=n===1?k('f')||k('shift'):i?k('shift'):k('f');
  const links=n>1?(i?k('arrowleft'):k('a')):(k('a')||k('arrowleft')),rechts=n>1?(i?k('arrowright'):k('d')):(k('d')||k('arrowright'));
  const vor=n>1?(i?k('arrowup'):k('w')):(k('w')||k('arrowup')),zur=n>1?(i?k('arrowdown'):k('s')):(k('s')||k('arrowdown'));
  if(links)lenk-=1;if(rechts)lenk+=1;if(vor)gas=1;if(zur)bremse=1;
- const T=touch[i]||{};if(T.links)lenk-=1;if(T.rechts)lenk+=1;if(T.gas)gas=1;if(T.bremse)bremse=1;
+ const T=touch[i]||{};hand||=!!T.hand;if(T.links||T.rechts)device='touch';if(T.links)lenk-=1;if(T.rechts)lenk+=1;if(T.gas)gas=1;if(T.bremse)bremse=1;
  const alle=n>1?(c?[c]:[]):p;
- for(const q of alle){lenk+=q.lx;if(q.halt.has(KN.LINKS))lenk-=1;if(q.halt.has(KN.RECHTS))lenk+=1;gas=Math.max(gas,q.r2,q.halt.has(KN.A)?1:0);bremse=Math.max(bremse,q.l2,q.halt.has(KN.B)?1:0);
+ for(const q of alle){if(q.lx){device='pad';lenk+=q.lx*(.58+.42*q.lx*q.lx);}
+  hand||=q.halt.has(10);if(q.halt.has(KN.LINKS))lenk-=1;if(q.halt.has(KN.RECHTS))lenk+=1;gas=Math.max(gas,q.r2,q.halt.has(KN.A)?1:0);bremse=Math.max(bremse,q.l2,q.halt.has(KN.B)?1:0);
   if(q.neu.has(KN.X)||q.neu.has(KN.RB))boost=true;}
  if(G.einst.autogas&&!bremse)gas=Math.max(gas,0.85);
- return {lenk:Math.max(-1,Math.min(1,lenk)),gas,bremse,boost:boost||!!T.boostJetzt};
+ return {device,hand,lenk:Math.max(-1,Math.min(1,lenk)),gas,bremse,boost:boost||!!T.boostJetzt};
 }
 const DIALOGE=['pause','woerter','grosskarte'];
 function padBereich(){
@@ -570,7 +578,7 @@ function recordRace(){
  if(!G.strecke||!G.laeuft||G.t-G.lastCapture<.025)return;
  if(G.firstFinish!=null&&G.t>G.firstFinish+1.15)return;
  G.lastCapture=G.t;
- const karts=G.spieler.map(({kart:k})=>({...k,wheels:k.wheels.slice()}));
+ const karts=G.spieler.map(({kart:k})=>({...k,wheels:k.wheels.slice(),wheelSpeed:k.wheelSpeed.slice()}));
  G.film.push({t:G.t,karts});
  while(G.film.length>260||G.film[0].t<G.t-7)G.film.shift();
 }
@@ -618,13 +626,13 @@ function replayFrame(dt){
  $('reviewClock').textContent=(r.time-r.first).toFixed(2)+' s';
  R.frame({t:r.time,karts,views:[reviewView(karts,r.mode,r.focus)],laeuft:true,replay:true});
 }
-function rumble(s,power,duration){
+function rumble(s,power,duration,bass=.78){
  if(!G.einst.vibration||G.t<(s.buzzUntil||0)&&power<.65)return;
  const pad=PAD.stand[s.i]?.device;
  if(!pad)return;
  try{
   const actor=pad.vibrationActuator||pad.hapticActuators?.[0];
-  const job=actor?.playEffect?actor.playEffect('dual-rumble',{duration,startDelay:0,weakMagnitude:power,strongMagnitude:power*.78}):actor?.pulse?.(power,duration);
+  const job=actor?.playEffect?actor.playEffect('dual-rumble',{duration,startDelay:0,weakMagnitude:power,strongMagnitude:Math.min(1,power*bass)}):actor?.pulse?.(power,duration);
   job?.catch(()=>{});
   s.buzzUntil=G.t+duration/1000+.045;
  }catch(_){}
@@ -653,21 +661,25 @@ function kamera(s,dt){
  const motion=ruhig?0:easy?.48:1;
  c.slide=(c.slide||0)+(k.drift-(c.slide||0))*folge(5);
  const grid=G.strecke?Math.max(0,1-v/9):0;
- const dist=(low?4.22:5.14)+v*.032+grid*.81;
- const trail=c.yaw-c.slide*.46*motion,fx=Math.sin(trail),fz=-Math.cos(trail);
+ const surge=k.boost>0||k.exitBoost>0||k.sling>0;
+ c.pull=(c.pull||0)+((surge?.48:0)-k.load*.39-(c.pull||0))*folge(7);
+ c.sway=(c.sway||0)+(k.yawRate*.103-(c.sway||0))*folge(4.5);
+ c.bump=(c.bump||0)+((k.landung?.28:0)-(c.bump||0))*folge(k.landung?48:9);
+ const dist=(low?4.22:5.14)+v*.032+grid*.81+motion*c.pull;
+ const trail=c.yaw-(c.slide*.39+c.sway*.36)*motion,fx=Math.sin(trail),fz=-Math.cos(trail);
  let frei=dist;
  for(let t=1;t<=dist;t+=0.35)if(!L.frei(welt,k.x-fx*t,k.z-fz*t,0.4)){frei=Math.max(1.6,t-0.55);break;}
  const d=c.dist=Math.min(frei,(c.dist||frei)+(dist-(c.dist||frei))*folge(4));
- const fov=ruhig?67:62+motion*(v*.58+(k.boost>0?9:0));c.fov+=(fov-c.fov)*folge(4);
+ const fov=ruhig?67:62+motion*(v*.58+(surge?9:0));c.fov+=(fov-c.fov)*folge(4);
  s.wackeln=Math.max(0,(s.wackeln||0)-dt*2.2);
  const r=()=>ruhig?0:(Math.random()-0.5)*s.wackeln*0.55;
- const blick=c.yaw+(c.blick*.28+c.slide*.29)*motion;
- const normal={cam:[k.x-fx*d+r(),(low?.69:1.65)+d*.126+k.y*.6+motion*k.heave*.48+r(),k.z-fz*d+r()],
+ const blick=c.yaw+(c.blick*.24+c.slide*.25+c.sway*.69)*motion;
+ const normal={cam:[k.x-fx*d+r(),(low?.69:1.65)+d*.126+k.y*.6+motion*(k.heave*.56-c.bump-k.load*.13)+r(),k.z-fz*d+r()],
   ziel:[k.x+Math.sin(blick)*5,(low?.97:1.39)+.42*grid+k.y*.5,k.z-Math.cos(blick)*5],
   roll:-motion*(.026*c.blick+.21*k.roll),fov:c.fov};
  if(s.view==='cockpit'&&!G.vorschau){
-  const h=k.h+k.drift*.56+motion*c.blick*.14,y=1.19+k.y+motion*k.heave*.65;
-  return {cockpit:s.i,cam:[k.x,y,k.z],ziel:[k.x+Math.sin(h)*8,y-.68+motion*k.pitch*2,k.z-Math.cos(h)*8],roll:-k.roll*motion*.4,fov:c.fov+10};
+  const h=k.h+k.drift*.56+motion*(c.blick*.13+c.sway*.38),y=1.19+k.y+motion*(k.heave*.65-k.load*.087-c.bump*.45);
+  return {cockpit:s.i,cam:[k.x-motion*Math.cos(h)*c.sway*.34,y,k.z-motion*Math.sin(h)*c.sway*.34],ziel:[k.x+Math.sin(h)*8,y-.68+motion*k.pitch*2,k.z-Math.cos(h)*8],roll:-k.roll*motion*.4,fov:c.fov+10};
  }
  if(G.vorschau&&G.strecke){/* Vorschau: vom Ziel zurueck zum Start */
   const V=G.vorschau,f=Math.min(1,V.t/Math.max(0.01,V.dauer)),e=f<0.35?0:(f-0.35)/0.65,sm=e*e*(3-2*e);
@@ -700,6 +712,10 @@ function update(dt,eing){
  for(const s of G.spieler){
   let inp=eing?eing(s.i):G.auto&&s.nav?L.autopilot(welt,s.nav,s.kart):eingabe(s.i);
   const pressed=inp.gas>.55;
+  if(!G.laeuft&&G.countdown!=null){
+   const rev=pressed?7900:1200;
+   s.kart.launchRPM=(s.kart.launchRPM||1200)+(rev-(s.kart.launchRPM||1200))*(1-Math.exp(-dt*12));
+  }
   if(G.countdown!=null&&!G.einst.autogas&&pressed&&!s.throttle&&Math.abs(G.countdown-.2)<.18)s.armed=true;
   s.throttle=pressed;
   if(!pressed)s.armed=false;
@@ -709,18 +725,31 @@ function update(dt,eing){
   }
   if(!G.laeuft||s.zeit!=null){inp={lenk:s.zeit!=null?0:inp.lenk,gas:0,bremse:s.zeit!=null&&s.kart.v>.6?.4:0,boost:false};}
   if(touch[s.i])touch[s.i].boostJetzt=false;
+  const {exitCount,nearMiss,passes,gear}=s.kart;
   const vorher=s.kart.geboostet||0,drifts=s.kart.driftWins||0;
   /* in kleinen Schritten rechnen: genaue Kollision auch bei schneller Fahrt */
   const n=Math.max(1,Math.ceil(dt/0.017));
   let stoss=0,landung=false;
   for(let j=0;j<n;j++){L.fahren(welt,s.kart,j?Object.assign({},inp,{boost:false}):inp,dt/n,karts);
    stoss=Math.max(stoss,s.kart.stoss);landung||=s.kart.landung;
-   if(s.kart.stoss>3||s.kart.rutscht)s.clean=false;
+   if(s.kart.contact||s.kart.rutscht||s.kart.surface==='grass')s.clean=false;
    if(s.nav&&G.laeuft&&s.zeit==null)navEreignisse(s,L.navSchritt(welt,s.nav,s.kart,dt/n),G.renn-dt+(j+1)*dt/n,dt/n);}
   s.kart.stoss=stoss;s.kart.landung=landung;
   if(s.kart.driftWins>drifts)melde(s,'Drift Boost! +⚡','gut',1000);
+  if(!G.laeuft&&G.countdown!=null)s.kart.rpm=s.kart.launchRPM;
+  if(s.kart.exitCount>exitCount&&s.zeit==null){
+   const name=['','Mini','Super','Ultra'][s.kart.exitLevel];
+   melde(s,name+' Turbo!'+(s.kart.combo>1?' ×'+s.kart.combo:''),'gut',850);sfx('boost');rumble(s,.4,95);
+  }else if(s.kart.nearMiss>nearMiss)melde(s,'Near miss! +23%','gut',780);
+  else if(s.kart.passes>passes)melde(s,'Slipstream Plus!','gut',900);
   if(stoss>4||landung)rumble(s,Math.min(1,.65+stoss*.02),115);
-  else if(s.kart.rutscht)rumble(s,s.kart.slip*.33,65);
+  else if(s.kart.scrape)rumble(s,.45,62,.32);
+  else if(s.kart.rutscht)rumble(s,s.kart.slip*.4,65,.41);
+  else if(gear!==s.kart.gear)rumble(s,.24,42,1.3);
+  else if(s.kart.v>5&&!s.kart.luft){
+   if(s.kart.surface!=='road')rumble(s,s.kart.surface==='stone'?.18:.26,70,.58);
+   else if(s.kart.rpm>6800)rumble(s,.072,60,.35);
+  }
   if(s.kart.geboostet>vorher){rumble(s,.58,190);sfx('boost');melde(s,'⚡ Turbo!','info',900);}
   if(s.kart.stoss>4&&G.t>s.stossUhr){sfx('stoss');s.stossUhr=G.t+0.4;s.wackeln=Math.min(0.55,s.kart.stoss*0.035);
    try{if(R&&R.partikel){const fx=Math.sin(s.kart.h),fz=-Math.cos(s.kart.h);R.partikel('funken',s.kart.x+fx*1.3,0.5,s.kart.z+fz*1.3,16);}}catch(e){}
@@ -729,7 +758,7 @@ function update(dt,eing){
   if(s.pfeil&&G.t>s.pfeilBis)s.pfeil=null;
   if(s.kart.landung)sfx('landung');
   erinnern(s);
-  s.kart.bremst=inp.bremse>0.1;
+  s.kart.bremst=inp.bremse>0.1||!!inp.hand;
   const kart=s.kart;
   let vorbei=0;
   if(kart.v>6)for(const auto of welt.autos){
@@ -749,12 +778,19 @@ function update(dt,eing){
    doppler=(dx*vx+dz*vz)/d;
    pass=(Math.sign(dx*Math.cos(kart.h)+dz*Math.sin(kart.h))||1)*Math.max(0,1-d/12)*Math.min(1,Math.hypot(vx,vz)/8);
   }
+  kart.canyon=Math.min(1,Math.max(0,(Math.max(Math.abs(kart.x-L.A*Math.round(kart.x/L.A)),Math.abs(kart.z-L.A*Math.round(kart.z/L.A)))-7)/9));
+  if(kart.x<7||kart.z<7||kart.x>(L.NX-1)*L.A-7||kart.z>(L.NZ-1)*L.A-7)kart.canyon*=.4;
   musik('motor',s.i,kart.v,inp.gas,kart.boost>0,G.spieler.length>1,vorbei,kart,pass,doppler,rival?.v);
   const indicator=$('halb'+s.i).querySelector('.driveInfo');
-  indicator.hidden=s.zeit!=null||!(kart.charge>.005||kart.draft>.15||kart.rutscht);
+  const launch=G.countdown!=null&&!G.laeuft&&!G.einst.autogas;
+  const ready=launch&&G.countdown<.38;
+  indicator.hidden=s.zeit!=null||!(launch||kart.charge>.005||kart.draft>.15||kart.rutscht||kart.exitBoost||kart.sling);
   if(!indicator.hidden){
-   indicator.firstElementChild.textContent=kart.draft>.15?'Slipstream':kart.rutscht?'Drifting':'Boost energy';
-   indicator.style.setProperty('--energy',kart.draft>.15?kart.draft:kart.charge);
+   const level=kart.stage,stages=['Drifting','Mini','Super','Ultra'];
+   indicator.firstElementChild.textContent=launch?(s.armed?'Hold!':pressed?'Release':ready?'Go now!':'Ready')+' · '+Math.round(kart.rpm/100)*100+' rpm':
+    kart.rutscht?stages[level]+' slide':kart.sling?'Slipstream Plus':kart.exitBoost?'Exit boost ×'+kart.combo:kart.draft>.15?'Slipstream':'Boost energy';
+   indicator.style.setProperty('--energy',launch?Math.min(1,Math.max(0,1-(G.countdown-.2)/3)):kart.rutscht?Math.min(1,kart.driftTime/.94):kart.sling||kart.exitBoost||(kart.draft>.15?kart.draft:kart.charge));
+   indicator.style.setProperty('--bar',launch?(pressed&&!s.armed?'#ff6655':ready?'#68ff97':'#ffd468'):['#67ffdf','#55cfff','#ff9734','#cc87ff'][level]);
   }
   musik('reifen',s.i,kart.luft?0:Math.max(0,(kart.slip-.23)*1.25));
   const hb=$('halb'+s.i);if(hb){const tl=hb.querySelector('.tempo');if(tl)tl.classList.toggle('an',s.kart.boost>0);}
@@ -817,13 +853,17 @@ function schleife(){
   try{update(slow?dt*.4:dt);}catch(e){console.error(e);}
   if(R&&G.zustand==='spiel'){const views=G.spieler.map(s=>kamera(s,dt));
    const arrows=G.spieler.map(s=>s.pfeil);
-   try{R.frame({t:G.t,laeuft:G.laeuft,karts:G.spieler.map(s=>s.kart),views,countdown:G.countdown==null?null:G.countdown-0.2,arrows});}catch(e){console.error(e);}}
+   try{R.frame({t:G.t,line:G.einst.line&&!G.co&&!G.match&&!G.cup&&!G.vorschau&&G.spieler.length===1&&G.spieler[0].zeit==null?G.spieler[0].nav:null,laeuft:G.laeuft,karts:G.spieler.map(s=>s.kart),views,countdown:G.countdown==null?null:G.countdown-0.2,arrows});}catch(e){console.error(e);}}
  }else if(G.zustand==='replay')replayFrame(dt);
  requestAnimationFrame(schleife);
 }
 
 /* ---------------- Pause ---------------- */
-function pausieren(){if(G.zustand!=='spiel'||G.pause)return;G.pause=true;cameraLabels();musik('leise',true);musik('motorAus');try{speechSynthesis.pause();}catch(e){}$('pause').hidden=false;}
+function releaseInputs(){
+ tasten.clear();touch[0]={};touch[1]={};
+ document.querySelectorAll('[data-t].an').forEach(b=>b.classList.remove('an'));
+}
+function pausieren(){if(G.zustand!=='spiel'||G.pause)return;G.pause=true;releaseInputs();cameraLabels();musik('leise',true);musik('motorAus');try{speechSynthesis.pause();}catch(e){}$('pause').hidden=false;}
 function fortsetzen(){G.pause=false;musik('leise',false);try{speechSynthesis.resume();}catch(e){}['pause','woerter','grosskarte'].forEach(id=>{if($(id))$(id).hidden=true;});zuletzt=uhr();}
 function woerterZeigen(){const t=$('woerterListe');if(t)t.innerHTML=DAT.WOERTER.map(([en,de])=>'<tr><td lang="en">'+esc(en)+'</td><td lang="de">'+esc(de)+'</td></tr>').join('');$('woerter').hidden=false;}
 function grosseKarte(){$('grosskarte').hidden=false;karteZeichnen($('karteBild'),{karts:G.spieler.map(s=>s.kart)});}
@@ -885,7 +925,7 @@ function binden(){
    const an=e=>{e.preventDefault();musik('wecken');if(t==='turbo')touch[i].boostJetzt=true;else touch[i][t]=true;b.classList.add('an');};
    const aus=e=>{if(t!=='turbo')touch[i][t]=false;b.classList.remove('an');};
    b.addEventListener('pointerdown',an);b.addEventListener('pointerup',aus);b.addEventListener('pointercancel',aus);b.addEventListener('pointerleave',aus);});}
- const SPIELTASTEN=['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright',' ','e','q','r','enter','backspace','h','m','escape','p'];
+ const SPIELTASTEN=['f','shift','w','a','s','d','arrowup','arrowdown','arrowleft','arrowright',' ','e','q','r','enter','backspace','h','m','escape','p'];
  window.addEventListener('keydown',e=>{
   musik('wecken');
   if(e.target&&/input|select|textarea/i.test(e.target.tagName))return;
@@ -909,7 +949,7 @@ function binden(){
   }
  });
  window.addEventListener('keyup',e=>{tasten.delete(e.key.toLowerCase());});
- window.addEventListener('blur',()=>tasten.clear());
+ window.addEventListener('blur',releaseInputs);
  window.addEventListener('resize',()=>{if(R)R.resize();if(!$('board').hidden)connectRounds();});
  for(const ev of ['pointerdown','touchstart','mousedown'])window.addEventListener(ev,()=>musik('wecken'),{passive:true});
  document.addEventListener('visibilitychange',()=>{if(document.hidden&&G.zustand==='spiel')pausieren();});
