@@ -417,3 +417,6 @@ body.strahlen .tempo{display:none}
 body.beruehrung:not(.split) .tacho{right:100px}
 body.beruehrung.tafel:not(.split) .tacho{right:135px}
 @media(max-width:500px){body.beruehrung:not(.split) .tacho{right:82px;bottom:80px}}
+fieldset .musikmix{display:flex;align-items:center;gap:10px;text-indent:0;padding-left:0}
+.musikmix input{flex:1;min-width:0;margin:0;accent-color:var(--gelb)}
+.musikmix output{min-width:4ch;font-variant-numeric:tabular-nums}

@@ -10,7 +10,7 @@ const KEY='vt6:stadt:v1',FARBE=['#E9573F','#1F78B4'],KURVEN={kurz:5,mittel:8,lan
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const musik=(f,...a)=>{try{const m=window.StadtMusik;if(m&&m[f])return m[f](...a);}catch(e){}};
-const sfx=n=>musik('sfx',n);
+const sfx=(n,staerke)=>musik('sfx',n,staerke);
 const uhr=()=>(typeof performance!=='undefined'?performance.now():Date.now())/1000;
 let welt=null,seed=1;
 const G={zustand:'menu',modus:null,spieler:[],strecke:null,t:0,countdown:null,laeuft:false,pause:false,einst:{},fertigZeit:null};
@@ -721,7 +721,7 @@ function update(dt,eing){
   if(!pressed)s.armed=false;
   if(G.laeuft&&s.armed){
    s.armed=false;
-   if(pressed){s.kart.boost=.48;s.launch=true;melde(s,'Perfect Start!','gut',1100);sfx('boost');rumble(s,.52,160);}
+   if(pressed){s.kart.boost=.48;s.launch=true;melde(s,'Perfect Start!','gut',1100);sfx('boost',.83);rumble(s,.52,160);}
   }
   if(!G.laeuft||s.zeit!=null){inp={lenk:s.zeit!=null?0:inp.lenk,gas:0,bremse:s.zeit!=null&&s.kart.v>.6?.4:0,boost:false};}
   if(touch[s.i])touch[s.i].boostJetzt=false;
@@ -739,7 +739,7 @@ function update(dt,eing){
   if(!G.laeuft&&G.countdown!=null)s.kart.rpm=s.kart.launchRPM;
   if(s.kart.exitCount>exitCount&&s.zeit==null){
    const name=['','Mini','Super','Ultra'][s.kart.exitLevel];
-   melde(s,name+' Turbo!'+(s.kart.combo>1?' ×'+s.kart.combo:''),'gut',850);sfx('boost');rumble(s,.4,95);
+   melde(s,name+' Turbo!'+(s.kart.combo>1?' ×'+s.kart.combo:''),'gut',850);sfx('boost',.68);rumble(s,.4,95);
   }else if(s.kart.nearMiss>nearMiss)melde(s,'Near miss! +23%','gut',780);
   else if(s.kart.passes>passes)melde(s,'Slipstream Plus!','gut',900);
   if(stoss>4||landung)rumble(s,Math.min(1,.65+stoss*.02),115);
@@ -751,7 +751,7 @@ function update(dt,eing){
    else if(s.kart.rpm>6800)rumble(s,.072,60,.35);
   }
   if(s.kart.geboostet>vorher){rumble(s,.58,190);sfx('boost');melde(s,'⚡ Turbo!','info',900);}
-  if(s.kart.stoss>4&&G.t>s.stossUhr){sfx('stoss');s.stossUhr=G.t+0.4;s.wackeln=Math.min(0.55,s.kart.stoss*0.035);
+  if(s.kart.stoss>4&&G.t>s.stossUhr){sfx('stoss',Math.min(1,.36+s.kart.stoss/24));s.stossUhr=G.t+0.4;s.wackeln=Math.min(0.55,s.kart.stoss*0.035);
    try{if(R&&R.partikel){const fx=Math.sin(s.kart.h),fz=-Math.cos(s.kart.h);R.partikel('funken',s.kart.x+fx*1.3,0.5,s.kart.z+fz*1.3,16);}}catch(e){}
    if(G.t>s.pollerUhr&&welt.kisten.some(b=>b.art==='poller'&&s.kart.x>b.x1-2.5&&s.kart.x<b.x2+2.5&&s.kart.z>b.z1-2.5&&s.kart.z<b.z2+2.5)){s.pollerUhr=G.t+6;melde(s,"You can't drive through the pedestrian zone!",'schlecht',2600);sprich("You can't drive through the pedestrian zone.",s.i);}}
   if(G.laeuft&&s.zeit==null&&(!s.spur.length||G.t-s.spurT>0.25)){s.spur.push([s.kart.x,s.kart.z]);s.spurT=G.t;}
