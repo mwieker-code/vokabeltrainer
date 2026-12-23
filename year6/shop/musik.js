@@ -1,58 +1,21 @@
-/* =========================================================================
-   SHOPPING TRIP – Musik und Geraeusche
-   Entspannte Ladenmusik (Bossa nova in F-Dur), die der Browser selbst spielt
-   (Web Audio): keine Dateien, keine Lizenzfragen, auch ohne Netz.
-     start(art)   'laden' ruhig, 'duell' schneller und mit mehr Schlagzeug
-     stop()       ausblenden
-     leise(an)    an der Kasse: Musik leiser und dumpfer
-     sfx(name,n)  piep, scan (n Artikel), kasse, muenze, korb, tuer, klick,
-                  gong, tick, falsch, fanfare. Sie haengen nicht an der Musik,
-                  sondern am Schalter "Toene" der App.
-   Die Einstellung an/aus steht in vt6:shop:musik; ohne Wahl ist sie an.
-   Wo es kein Web Audio gibt (oder in den Tests), tut die Musik nichts.
-   ========================================================================= */
+/* Shopping Trip · Basket Groove. Die Musik wird beim ersten Start geladen.
+   Geräusche und Musik lassen sich unabhängig schalten. */
 (function(){
 'use strict';
 const KEY='vt6:shop:musik';
 let an=true;try{an=localStorage.getItem(KEY)!=='aus';}catch(e){}
 
-/* ------------------------------------------------------------ Noten
-   Je Takt acht Achtel: Notenname, "_" haelt die vorige Note, "-" ist Pause.
-   Gespielt wird A A B A. */
-const A={chords:['Fmaj7','Dm7','Gm7','C7','Fmaj7','Am7','Bbmaj7','C7'],melody:[
-  'A4 _ C5 _ F5 _ E5 C5','D5 _ _ _ - - A4 C5','D5 _ F5 _ A5 _ G5 F5','E5 _ _ _ - - - -',
-  'A4 _ C5 _ F5 _ A5 _','G5 _ E5 _ C5 _ - -','D5 E5 F5 _ D5 _ Bb4 _','C5 _ _ _ - - - -']};
-const B={chords:['Bbmaj7','Am7','Gm7','Fmaj7','Bbmaj7','Am7','Gm7','C7'],melody:[
-  'D5 _ F5 _ A5 _ G5 _','E5 _ C5 _ A4 _ - -','Bb4 _ D5 _ G5 _ F5 E5','F5 _ _ _ - - C5 _',
-  'D5 _ F5 _ Bb5 _ A5 _','G5 _ E5 _ C5 _ A4 _','Bb4 _ D5 _ E5 _ G5 _','F5 _ _ _ - - - -']};
-const SONG=[A,A,B,A];
-const CHORD={Fmaj7:[5,9,12,16],Dm7:[2,5,9,12],Gm7:[7,10,14,17],C7:[4,7,10,12],Am7:[9,12,16,19],Bbmaj7:[10,14,17,21]};
-const ROOT={Fmaj7:41,Dm7:38,Gm7:43,C7:36,Am7:45,Bbmaj7:46};
-const NAMES={C:0,D:2,E:4,F:5,G:7,A:9,B:11};
-function midi(name){const m=/^([A-G])(#|b)?(\d)$/.exec(name);if(!m)return null;return 12*(Number(m[3])+1)+NAMES[m[1]]+(m[2]==='#'?1:m[2]==='b'?-1:0);}
 const hz=n=>440*Math.pow(2,(n-69)/12);
-function noten(bar){
- const t=bar.split(' '),out=[];
- t.forEach((x,i)=>{
-  if(x==='_'){if(out.length&&out[out.length-1].end===i*2)out[out.length-1].end+=2;return;}
-  if(x==='-')return;
-  out.push({step:i*2,end:i*2+2,n:midi(x)});
- });
- return out.map(o=>({step:o.step,len:o.end-o.step,n:o.n}));
-}
-const BARS=SONG.flatMap(part=>part.melody.map((m,i)=>({chord:part.chords[i],melody:noten(m)})));
-
-/* ----------------------------------------------------------- Klang */
 const AC=window.AudioContext||window.webkitAudioContext;
 let ac=null,bus=null,filter=null,master=null,noise=null,fx=null;
-let timer=null,step=0,next=0,bpm=100,art='laden',laeuft=false;
+let quelle=null,aufnahme=null,auftrag=0,art='laden',laeuft=false;
 function bereit(){
  if(!AC)return false;
  if(!ac){
   try{ac=new AC();}catch(e){return false;}
   master=ac.createGain();master.gain.value=0.2;master.connect(ac.destination);
   filter=ac.createBiquadFilter();filter.type='lowpass';filter.frequency.value=16000;filter.connect(master);
-  bus=ac.createGain();bus.gain.value=1;bus.connect(filter);
+
   fx=ac.createGain();fx.gain.value=0.5;fx.connect(ac.destination);
   const len=ac.sampleRate;noise=ac.createBuffer(1,len,ac.sampleRate);
   const d=noise.getChannelData(0);for(let i=0;i<len;i++)d[i]=Math.random()*2-1;
@@ -60,63 +23,46 @@ function bereit(){
  if(ac.state==='suspended')ac.resume?.();
  return true;
 }
-/* Ein Ton mit weichem Ausklingen. obert: Lautstaerke des Obertons (E-Piano, Vibraphon) */
-function ton(freq,t,dauer,typ,laut,obert,ziel2,cut){
- const g=ac.createGain();let out=g;
- if(cut){const f=ac.createBiquadFilter();f.type='lowpass';f.frequency.value=cut;g.connect(f);out=f;}
- out.connect(ziel2||bus);
- const o=ac.createOscillator();o.type=typ;o.frequency.setValueAtTime(freq,t);o.connect(g);
- let o2=null;if(obert){o2=ac.createOscillator();const g2=ac.createGain();o2.type='sine';o2.frequency.setValueAtTime(freq*4,t);g2.gain.value=obert;o2.connect(g2);g2.connect(g);}
- g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(laut,t+0.012);
- g.gain.exponentialRampToValueAtTime(0.0001,t+dauer);
- o.start(t);o.stop(t+dauer+0.03);if(o2){o2.start(t);o2.stop(t+dauer+0.03);}
-}
-function rauschen(t,dauer,typ,freq,laut,q,ziel2){
- const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();
- s.buffer=noise;f.type=typ;f.frequency.value=freq;if(q)f.Q.value=q;
- s.connect(f);f.connect(g);g.connect(ziel2||bus);
- g.gain.setValueAtTime(laut,t);g.gain.exponentialRampToValueAtTime(0.0001,t+dauer);
- s.start(t,Math.random()*0.5);s.stop(t+dauer+0.02);
-}
-function kick(t,laut){
- const o=ac.createOscillator(),g=ac.createGain();o.type='sine';
- o.frequency.setValueAtTime(120,t);o.frequency.exponentialRampToValueAtTime(45,t+0.12);
- g.gain.setValueAtTime(laut,t);g.gain.exponentialRampToValueAtTime(0.0001,t+0.2);
- o.connect(g);g.connect(bus);o.start(t);o.stop(t+0.22);
-}
-const rim=(t,laut)=>{ton(1700,t,0.04,'triangle',laut);rauschen(t,0.03,'bandpass',2500,laut*0.6,3);};
-const shaker=(t,laut)=>rauschen(t,0.05,'highpass',7000,laut);
 
-/* Bossa: Bass auf 1 und 3 mit Quinte davor, E-Piano synkopiert, Vibraphon-Melodie */
-function plane(s,t){
- const bar=BARS[Math.floor(s/16)%BARS.length],i=s%16,d=60/bpm/4,duell=art==='duell';
- for(const n of bar.melody)if(n.step===i)ton(hz(n.n),t,Math.max(0.5,n.len*d*1.6),'sine',duell?0.13:0.11,0.08,null,null);
- const r=ROOT[bar.chord];
- if(i===0||i===8)ton(hz(r),t,d*3.2,'triangle',0.28,0,null,700);
- if(i===6||i===14)ton(hz(r+7),t,d*1.8,'triangle',0.22,0,null,700);
- if([0,3,6,10,12].includes(i)){const c=CHORD[bar.chord];for(const h of c)ton(hz(60+h-12+(h<8?12:0)),t,d*(i===0?3:1.6),'sine',0.035,0.05,null,2600);}
- if(i===0||i===8||(duell&&(i===4||i===12)))kick(t,duell?0.42:0.3);
- if([3,6,10,12,14].includes(i))rim(t,duell?0.06:0.04);
- if(i%2===0||duell)shaker(t,i%4===0?0.035:0.022);
+function laden(){
+ if(!aufnahme)aufnahme=fetch('audio/basket-groove.mp3').then(r=>{
+  if(!r.ok)throw Error(r.status);
+  return r.arrayBuffer();
+ }).then(bytes=>ac.decodeAudioData(bytes)).then(buffer=>{
+  // Sanfte Kanten am Übergang zwischen Ende und Anfang.
+  const n=Math.floor(.008*buffer.sampleRate);
+  for(let i=0;i<buffer.numberOfChannels;i++){
+   const kanal=buffer.getChannelData(i);
+   for(let j=0;j<n;j++){kanal[j]*=j/n;kanal[kanal.length-1-j]*=j/n;}
+  }
+  return buffer;
+ }).catch(()=>{aufnahme=null;return null;});
+ return aufnahme;
 }
-function takt(){
- if(!laeuft||!ac)return;
- while(next<ac.currentTime+0.12){plane(step,next);next+=60/bpm/4;step++;}
-}
-function start(neueArt){
- art=neueArt||'laden';bpm=art==='duell'?126:100;
+async function start(neueArt){
  if(!an||!bereit())return;
- if(laeuft)return;
- laeuft=true;step=0;next=ac.currentTime+0.08;
- filter.frequency.cancelScheduledValues(ac.currentTime);filter.frequency.setValueAtTime(16000,ac.currentTime);
- bus.gain.cancelScheduledValues(ac.currentTime);bus.gain.setValueAtTime(0.0001,ac.currentTime);bus.gain.exponentialRampToValueAtTime(1,ac.currentTime+1.2);
- timer=setInterval(takt,25);takt();
+ const modus=neueArt||'laden';
+ if(laeuft&&art===modus)return;
+ if(laeuft)stop();
+ art=modus;laeuft=true;
+ const id=++auftrag;
+ leise(false);
+ const buffer=await laden();
+ if(id!==auftrag)return;
+ if(!buffer){laeuft=false;return;}
+ const t=ac.currentTime;
+ quelle=ac.createBufferSource();quelle.buffer=buffer;quelle.loop=true;
+ bus=ac.createGain();bus.gain.setValueAtTime(0,t);
+ bus.gain.linearRampToValueAtTime(1,t+.25);
+ quelle.connect(bus);bus.connect(filter);
+ quelle.start(t,art==='duell'?67.2:0);
 }
 function stop(){
- laeuft=false;if(timer){clearInterval(timer);timer=null;}
- if(ac&&bus){const t=ac.currentTime;bus.gain.cancelScheduledValues(t);bus.gain.setValueAtTime(bus.gain.value,t);bus.gain.linearRampToValueAtTime(0,t+0.4);
-  const alt=bus;setTimeout(()=>{try{alt.disconnect();}catch(e){}},600);
-  bus=ac.createGain();bus.gain.value=1;bus.connect(filter);}
+ ++auftrag;laeuft=false;
+ if(!quelle)return;
+ const t=ac.currentTime;
+ bus.gain.cancelScheduledValues(t);bus.gain.setTargetAtTime(0,t,.055);
+ quelle.stop(t+.32);quelle=null;bus=null;
 }
 function leise(ja){
  if(!ac||!filter)return;const t=ac.currentTime;
@@ -189,5 +135,5 @@ function setze(on){
    gesperrt ist, obwohl er laufen soll. */
 function wecken(){if(!ac)return bereit();if(ac.state!=='running')try{ac.resume();}catch(e){}return true;}
 window.ShopMusik={start,stop,leise,setze,sfx,wecken,get blockiert(){return !!ac&&ac.state!=='running'&&(laeuft||toene());},geraeusche:Object.keys(GERAEUSCH),
- get an(){return an;},get laeuft(){return laeuft;},get art(){return art;},verfuegbar:!!AC,_bars:BARS,_midi:midi};
+ get an(){return an;},get laeuft(){return laeuft;},get art(){return art;},verfuegbar:!!AC};
 })();
