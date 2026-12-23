@@ -20,7 +20,7 @@ const laden=(dir,spiel,vorher)=>{
  const dom=new JSDOM(html,{runScripts:'outside-only',url:'https://example.org/'+dir+'/'+spiel+'/',virtualConsole:new VirtualConsole()});
  if(vorher)for(const [k,v] of Object.entries(vorher))dom.window.localStorage.setItem(k,v);
  const srcs=[...html.matchAll(/<script src="([^"?]+)\?v=([^"]+)"><\/script>/g)];
- for(const [,src,v] of srcs){ok(v===(spiel==='kick'&&/(game|musik|spieler)\.js$/.test(src)?'20261224-floodlight':fassung),dir+'/'+spiel+': '+src+' mit aktueller Versionsnummer');dom.window.eval(fs.readFileSync(path.resolve(root,dir,spiel,src),'utf8'));}
+ for(const [,src,v] of srcs){ok(v===(spiel==='kick'&&/(game|musik|spieler)\.js$/.test(src)?'20261225-sport':fassung),dir+'/'+spiel+': '+src+' mit aktueller Versionsnummer');dom.window.eval(fs.readFileSync(path.resolve(root,dir,spiel,src),'utf8'));}
  return dom.window;
 };
 for(const f of FAECHER){

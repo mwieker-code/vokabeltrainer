@@ -113,9 +113,9 @@ ok(sicher.kind==='gehalten'&&sicher.keeper.reads,'Torwart haelt, wenn er die Eck
 w.Math.random=()=>0.99;G.lean=-0.55;G.kx=-0.55;
 ok(S.plan({tx:3.0,ty:1.9,u:2200,c:0}).keeper.aimX>0,'nicht geahnt: Lehnen zwingt ihn nicht in diese Ecke');
 /* Auch wenn er sich zur Ecke lehnt und sie ahnt: Ein scharfer Schuss nah an
-   den Pfosten ist im Normalmodus nicht zu halten, in jeder Station. */
+   den Pfosten ist in Arcade nicht zu halten, in jeder Station. */
 w.Math.random=()=>0;
-for(const station of [0,1,2])for(const md of ['normal']){
+for(const station of [0,1,2])for(const md of ['arcade']){
  const k0=G.k,m0d=G.modus;G.k=station*S.PER;G.modus=md;G.lean=0.55;G.kx=0.55;
  for(const ty of [0.4,1.9]){const r=S.plan({tx:3.15,ty,u:2300,c:0});
   ok(!r.keeper.saved&&r.keeper.reads,'scharf an den Pfosten schlaegt den Torwart ('+S.ORTE[station].name+', '+md+', '+(ty<1?'unten':'oben')+')');}
@@ -169,6 +169,7 @@ const kurz=S.auswerten([{x:bx,y:by,t:0},{x:bx+20,y:by-60,t:0.08}]);
 ok(Math.abs(kurz.ty-0.6)<1e-6&&kurz.tx>0,'kurzer Wisch: flach in Wischrichtung');
 
 /* Knoepfe und Tastatur */
+G.modus='arcade';
 const chip=d.querySelector('#chips [data-zone="2"]');chip.click();
 ok(G.markerZone===2&&chip.getAttribute('aria-pressed')==='true'&&G.mode==='aim','erster Tipp zielt');
 chip.click();ok(G.mode==='anlauf'&&G.shot.src==='knopf'&&G.shot.u===1250,'zweiter Tipp schiesst');
@@ -182,13 +183,13 @@ S.pause(true);const t0=G.t;S.update(1);ok(G.t===t0,'Pause haelt das Spiel an');S
 
 /* Profi-Modus: eigene Bestwerte, staerker, mehr Punkte */
 d.getElementById('quit').click();
-ok(d.querySelector('[data-modus="normal"]').getAttribute('aria-pressed')==='true','Normal ist voreingestellt');
+ok(d.querySelector('[data-modus="sport"]').getAttribute('aria-pressed')==='true','Sport ist voreingestellt');
 d.querySelector('[data-modus="profi"]').click();
 ok(JSON.parse(w.localStorage.getItem('vt6:kick:v1')).modus==='profi','Profi gewaehlt und gespeichert');
 ok(!/Bestwert/.test(d.querySelector('[data-part="y6u2-intro"]').textContent),'Profi hat eigene Bestwerte');
 d.querySelector('[data-part="y6u2-intro"]').click();toAim();
 ok(G.modus==='profi'&&Math.abs(S.multiplier()-1.5)<1e-9,'Profi gibt anderthalbfache Punkte');
-ok(S.modus().sweet[1]-S.modus().sweet[0]<S.MODI.normal.sweet[1]-S.MODI.normal.sweet[0],'Profi: engeres Wischtempo');
+ok(S.modus().sweet[1]-S.modus().sweet[0]<S.MODI.sport.sweet[1]-S.MODI.sport.sweet[0],'Profi: engeres Kraftfenster');
 
 /* Winkel: Der erste Schuss jeder Station kommt von vorn, danach seitlich -
    je Station hoechstens so schraeg wie erlaubt. Kamera, Wischen und Mauer
@@ -212,7 +213,7 @@ until(()=>G.mode==='over');d.getElementById('toMenu').click();
 /* Torwart-Staerke: frei waehlbar, gespeichert, Punkte gleichen aus */
 d.getElementById('quit').click();
 ok(d.querySelectorAll('#keepers [data-torwart]').length===3&&d.querySelector('[data-torwart="normal"]').getAttribute('aria-pressed')==='true','drei Torwart-Stufen, Normal voreingestellt');
-d.querySelector('[data-modus="normal"]').click();
+d.querySelector('[data-modus="arcade"]').click();
 const halten=tw=>{d.querySelector('[data-torwart="'+tw+'"]').click();
  d.querySelector('[data-part="y6u2-intro"]').click();toAim();G.k=2*S.PER;G.noKeeper=false;
  const r0=w.Math.random;let n=0;w.Math.random=()=>0;
@@ -249,6 +250,38 @@ G.drag=[{x:180,y:470,t:0},{x:120,y:220,t:.21}];
 const vor=S.vorschuss();G.drag.push({x:120,y:220,t:2});
 ok(S.vorschuss().u===vor.u,'Stillhalten ändert das Tempo nicht');
 S.pause(true);ok(!G.drag&&!G.charge&&!S.vorschuss(),'Pause verwirft angefangene Gesten');
+S.showMenu();
+/* Getrennte Wortwahl und Schusstechnik in Sport */
+d.querySelector('[data-modus="sport"]').click();
+S.start('all');toAim();G.noKeeper=true;
+ok(!d.getElementById('technik').hidden&&S.modus().preview===.4&&S.MODI.profi.preview===0,'Sport mit Teilvorschau, Profi ohne');
+const taste=(key,type='keydown')=>d.dispatchEvent(new w.KeyboardEvent(type,{key}));
+S.chip(0);S.chip(0);const x0=G.marker.x;
+taste('ArrowRight');taste('d');
+ok(G.mode==='aim'&&G.markerZone===0&&Math.abs(G.marker.x-x0-.15)<1e-6&&S.vorschuss().c===.2,'Doppeltipp zielt, Pfeil justiert, D setzt Effet');
+taste('s');taste(' ');
+S.pause(true);S.pause(false);taste(' ','keyup');
+ok(G.mode==='aim'&&!G.charge&&!G.drall,'Pause verwirft Ladevorgang');
+G.wind=.45;
+ok(S.flugbahn(S.vorschuss()).fx===G.marker.x+.45&&!G.muster.length,'Vorschau kompensiert keinen Wind und beeinflusst den Torwart nicht');
+G.wind=0;G.right=0;
+taste(' ');for(let n=0;n<23;n++)step();taste(' ','keyup');
+ok(G.mode==='anlauf'&&G.shot.kraft==='gut'&&G.muster.length===1,'Leertaste im Grün abgegeben');
+toAim();G.right=0;
+ok(fire({tx:-2.88,ty:2.03,u:1300,c:0,antwort:0})==='tor'&&last.bonus.some(([name,p])=>name==='Präzision'&&p===60),'Goldring gibt 60 Punkte');
+toAim();G.right=0;
+ok(G.tendenz===-1,'Zwei linke Schüsse bleiben im Gedächtnis');
+w.Math.random=()=>0;
+const sprung=S.plan({tx:2,ty:2,u:1300,antwort:1}).keeper;
+w.Math.random=rand;
+ok(sprung.vorgriff&&!sprung.reads&&sprung.aimX<0,'Seitenwechsel spielt den vorausahnenden Torwart aus');
+const leben=G.hearts;
+ok(fire({tx:-3.24,ty:2,u:1300,antwort:0})==='knapp'&&G.hearts===leben,'Randtreffer kostet kein Herz');
+toAim();G.right=0;G.wind=1.2;
+ok(fire({tx:-.6,ty:2,u:1300,antwort:0})==='knapp'&&last.zone===1&&G.hearts===leben,'Abdrift auf eine andere Tafel ist kein Wortfehler');
+toAim();G.right=0;
+ok(fire({tx:-1.6,ty:2,u:1300,antwort:1})==='falsch'&&G.hearts===leben-1,'Falsche Wortwahl zählt unabhängig von der Landung');
+S.start('all');ok(!G.muster.length&&!G.tendenz,'Neue Tour setzt das Torwartgedächtnis zurück');
 S.showMenu();
 /* Einbindung */
 ok(fs.readFileSync(path.join(root,'year6/games/index.html'),'utf8').includes('href="../kick/"')&&fs.readFileSync(path.join(root,'assets/learning.js'),'utf8').includes('Free Kick Tour mit deinen Vokabeln'),'in der Games-Rubrik von Year 6');

@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Basecamp">
 <meta name="theme-color" content="#0D1017"><title>Free Kick Tour · Year 9</title>
-<link rel="stylesheet" href="../../assets/fonts.css?v=2"><link rel="stylesheet" href="../../year6/kick/style.css?v=20261224-floodlight">
+<link rel="stylesheet" href="../../assets/fonts.css?v=2"><link rel="stylesheet" href="../../year6/kick/style.css?v=20261225-sport">
 </head><body><main class="kick">
 <header><a href="../games/">← Games</a><span>FREE KICK TOUR · YEAR 9</span></header>
 <section id="menu">
@@ -18,9 +18,9 @@
  <details><summary>So spielst du</summary>
  <ol class="how">
   <li>Finde für das deutsche Wort über dem Tor die englische Übersetzung.</li>
-  <li>Ziehe vom Ball zum Wort. Die Linie zeigt die Flugbahn. Orange bedeutet Mauer. Ziehe einen Bogen für Effet.</li>
-  <li>Normal gleicht Wind und Schusstempo aus. Bei Profi musst du selbst gegen den Wind zielen und das Tempo dosieren.</li>
-  <li>Alternativ zweimal aufs Wort tippen. Mit 1–4 und Pfeilen zielen, Leertaste halten und loslassen. Die Knöpfe helfen dir um die Mauer.</li>
+  <li>In Sport und Profi wählst du ein Wort (1–4). Ziehe das Fadenkreuz im Tor oder nutze die Pfeiltasten. Die goldenen Ringe bringen 60 Extrapunkte.</li>
+  <li>Stelle den Effet ein (A/D, gerade mit S). Halte Schuss oder die Leertaste und lass im grünen Bereich los. Ziele gegen den Wind. Der Torwart merkt sich deine Lieblingsseite.</li>
+  <li>Sport zeigt die ersten 40 % der Flugbahn. Profi hat keine Vorschau. In Arcade kannst du zum Wort wischen oder zweimal darauf tippen.</li>
   <li>Nur ein falsches Wort kostet ein Herz. Nach drei Fehlern endet die Tour. Tore in Serie, schnelle Antworten und Schüsse in den Winkel geben Extrapunkte.</li>
   <li>Je fünf Schüsse auf dem Bolzplatz, dem Schulhof und im Stadion. Erziele 4, 8 oder 12 Tore für Sterne. Der Goldball zählt doppelt.</li>
  </ol></details>
@@ -46,12 +46,20 @@
  <div id="fortschritt" aria-hidden="true"></div>
  <canvas id="feld" tabindex="-1" aria-label="Fußballfeld mit Tor. Die vier Antworten stehen auch als Knöpfe darunter."></canvas>
  <div id="chips" role="group" aria-label="Antworten: einmal tippen zielt, nochmal tippen schießt"></div>
- <p class="hint"><b id="serie"></b> &nbsp; · &nbsp; Ziehen oder 2× tippen</p>
+ <div class="unterbau">
+  <div id="technik" hidden>
+   <label for="drall">Effet <output id="drallWert" for="drall">Gerade</output>
+    <input id="drall" type="range" min="-240" max="240" step="10" value="0" aria-label="Effet" disabled>
+   </label>
+   <button id="schuss" type="button" disabled><span id="schussText">Ziel wählen</span><span id="kraft" aria-hidden="true"></span></button>
+  </div>
+  <p class="hint"><b id="serie"></b><span id="hilfe"></span></p>
+ </div>
 </section>
 <section id="over" hidden></section>
 <footer><p>Free Kick Tour · Vokabeln aus Year 9</p></footer>
 </main>
-<script src="../games/data.js?v=20261212-uebersetzungen"></script><script src="../../year6/kick/spieler.js?v=20261224-floodlight"></script><script src="../../year6/kick/musik.js?v=20261224-floodlight"></script><script src="../../year6/kick/game.js?v=20261224-floodlight"></script>
+<script src="../games/data.js?v=20261212-uebersetzungen"></script><script src="../../year6/kick/spieler.js?v=20261225-sport"></script><script src="../../year6/kick/musik.js?v=20261225-sport"></script><script src="../../year6/kick/game.js?v=20261225-sport"></script>
 <script type="module" src="../../year6/kick/arena.js?v=20261224-squad"></script>
 <script src="../../assets/feedback.js"></script>
 </body></html>
