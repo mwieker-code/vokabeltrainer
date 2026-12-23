@@ -117,6 +117,19 @@ function motor(i,tempo,gas,boost,split,vorbei=0,kart={},rival=0,doppler=0,otherS
   const out=split&&ac.createStereoPanner?ac.createStereoPanner():fx;
   if(out!==fx){out.pan.value=i?0.52:-0.52;out.connect(fx);}
   m.g.connect(out);
+  // One short, filtered reflection from each side of the street.
+  if(ac.createDelay){
+   m.echo=ac.createGain();m.echo.gain.value=0;
+   const wall=ac.createBiquadFilter();wall.type='lowpass';wall.frequency.value=1470;
+   m.g.connect(wall);wall.connect(m.echo);
+   for(const side of [-1,1]){
+    const delay=ac.createDelay(.12);delay.delayTime.value=side<0?.045:.073;
+    m.echo.connect(delay);
+    if(ac.createStereoPanner){
+     const pan=ac.createStereoPanner();pan.pan.value=side*.57;delay.connect(pan);pan.connect(out);
+    }else delay.connect(out);
+   }
+  }
   // Fahrtwind und Rollgeraeusch
   m.wind=ac.createBufferSource();m.wind.buffer=noise;m.wind.loop=true;
   m.filter=ac.createBiquadFilter();m.filter.type='bandpass';m.filter.Q.value=0.62;
@@ -143,9 +156,19 @@ function motor(i,tempo,gas,boost,split,vorbei=0,kart={},rival=0,doppler=0,otherS
   }
   m.wind.start(t,i*0.43);m.o1.start(t);m.o2.start(t);
  }
- const v=Math.abs(tempo||0),last=boost?1:gas||0;
+ const v=Math.abs(tempo||0),last=boost||kart.sling||kart.exitBoost?1:gas||0;
+ const cut=kart.shift>.072?.46:1;
+ m.echo?.gain.setTargetAtTime((kart.canyon||0)*.145,t,.11);
+ if(m.lastGear&&m.lastGear!==kart.gear){
+  ton(94,t,.067,'triangle',.061,fx);rauschen(t,.056,'bandpass',890,.037,fx);
+ }
+ if(m.load>.72&&last<.12&&kart.rpm>5000&&t>(m.pop||0)){
+  rauschen(t,.069,'lowpass',820,.077,fx);ton(77,t+.038,.068,'triangle',.053,fx);m.pop=t+.38;
+ }
+ if(kart.scrape)rauschen(t,.058,'bandpass',3150,.033,fx);
+ m.lastGear=kart.gear;m.load=last;
  const spin=kart.luft?8:0;
- const f=32+v*3.65+last*10+i*1.6+spin+Math.sin(t*21)*.85;
+ const f=22+(kart.rpm||1200)/76+last*7+i*1.6+spin+Math.sin(t*21)*.85;
  const ground=kart.surface,stone=ground==='stone',grass=ground==='grass';
  m.gear.frequency.setTargetAtTime(f*5.93,t,.045);
  m.whine.gain.setTargetAtTime(Math.min(1,v/16)*(boost?.023:.007+last*.005),t,.05);
@@ -160,8 +183,8 @@ function motor(i,tempo,gas,boost,split,vorbei=0,kart={},rival=0,doppler=0,otherS
  }
  m.o1.frequency.setTargetAtTime(f,t,0.075);
  m.o2.frequency.setTargetAtTime(f*3.014,t,0.09);
- m.f.frequency.setTargetAtTime(195+v*21+last*360,t,0.07);
- m.g.gain.setTargetAtTime((0.058+last*0.073+v*0.0016)*(split?0.7:1),t,0.06);
+ m.f.frequency.setTargetAtTime(145+f*3.1+last*cut*408,t,0.07);
+ m.g.gain.setTargetAtTime((0.058+last*cut*0.073+v*0.0016)*(split?0.7:1),t,0.06);
  const naehe=Math.abs(vorbei);
  if(m.pan)m.pan.pan.setTargetAtTime(Math.sign(vorbei)*0.82,t,0.055);
  m.pass.frequency.setTargetAtTime(370+naehe*720,t,0.08);
@@ -179,7 +202,7 @@ function reifen(i,staerke){
  const t=ac.currentTime;r.g.gain.setTargetAtTime(staerke?0.09*staerke:0,t,0.05);r.f.frequency.setTargetAtTime(2100+staerke*500,t,0.1);
 }
 function motorAus(){for(let i=0;i<2;i++){const r=REIFEN[i];if(r){try{r.g.gain.setTargetAtTime(0,ac.currentTime,0.05);r.s.stop(ac.currentTime+0.3);}catch(e){}REIFEN[i]=null;}}
- for(let i=0;i<2;i++){const m=MOTOR[i];if(!m)continue;try{const t=ac.currentTime;m.g.gain.setTargetAtTime(0,t,0.05);m.pegel.gain.setTargetAtTime(0,t,0.05);m.passGain.gain.setTargetAtTime(0,t,0.05);m.rolling.gain.setTargetAtTime(0,t,.05);m.whine.gain.setTargetAtTime(0,t,.05);m.rivalGain?.gain.setTargetAtTime(0,t,.05);m.gear.stop(t+.4);m.other?.stop(t+.4);m.wind.stop(t+0.4);m.o1.stop(t+0.4);m.o2.stop(t+0.4);}catch(e){}MOTOR[i]=null;}}
+ for(let i=0;i<2;i++){const m=MOTOR[i];if(!m)continue;try{const t=ac.currentTime;m.g.gain.setTargetAtTime(0,t,0.05);m.pegel.gain.setTargetAtTime(0,t,0.05);m.passGain.gain.setTargetAtTime(0,t,0.05);m.rolling.gain.setTargetAtTime(0,t,.05);m.whine.gain.setTargetAtTime(0,t,.05);m.rivalGain?.gain.setTargetAtTime(0,t,.05);m.echo?.gain.setTargetAtTime(0,t,.03);m.gear.stop(t+.4);m.other?.stop(t+.4);m.wind.stop(t+0.4);m.o1.stop(t+0.4);m.o2.stop(t+0.4);}catch(e){}MOTOR[i]=null;}}
 
 /* ---------------- Geraeusche ---------------- */
 function piep(t,f1,f2,dauer,typ,laut){const o=ac.createOscillator(),g=ac.createGain();o.type=typ;o.frequency.setValueAtTime(f1,t);o.frequency.exponentialRampToValueAtTime(f2,t+dauer*0.85);

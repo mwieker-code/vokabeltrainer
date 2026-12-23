@@ -409,3 +409,11 @@ body.split.beruehrung .inside .driveInfo{bottom:141px}
 @media(min-width:681px){body:not(.split) .inside .driveInfo{right:12px;left:auto;transform:none}}
 /* Turbo-Strahlen rechnet die Nachbearbeitung mit; die eigene Ebene entfaellt dann */
 body.strahlen .tempo{display:none}
+/* Engine and drift feedback */
+.driveInfo i{background:var(--bar,#67ffdf)}
+.tacho .rev{display:block;color:#ffdc76;text-align:right;font:700 11px/1.5 system-ui;font-variant-numeric:tabular-nums}
+.tacho::after{transform:scaleX(var(--rpm,0))}
+.touch.rechts button[data-t="hand"]{position:absolute;bottom:calc(100% + 6px);right:0;font:800 13px system-ui;color:#b9ebff;background:#163961de;border-color:#76ccff}
+body.beruehrung:not(.split) .tacho{right:100px}
+body.beruehrung.tafel:not(.split) .tacho{right:135px}
+@media(max-width:500px){body.beruehrung:not(.split) .tacho{right:82px;bottom:80px}}

@@ -193,6 +193,9 @@ const profiles={
 const clamp=(v,l,h)=>Math.max(l,Math.min(h,v));
 function kart(x,z,h){return {x,z,h,v:0,lenk:0,boost:0,ladung:0,stoss:0,rad:0,drift:0,rutscht:false,y:0,luft:0,luftDauer:0,landung:false,
  profile:'sport',wet:false,draft:0,charge:0,slip:0,roll:0,pitch:0,heave:0,spring:0,
+ wheelSpeed:[0,0,0,0],yawRate:0,load:0,frontGrip:1,rearGrip:1,gear:1,rpm:1200,shift:0,
+ steerHold:0,steerDir:0,driftTime:0,stage:0,combo:0,chain:0,exitBoost:0,exitCount:0,
+ towTime:0,sling:0,passes:0,nearMiss:0,nearLock:0,contact:0,scrape:0,
  wheels:[0,0,0,0],surface:'road',slideX:0,slideZ:0};}
 // Same road coordinates as the asphalt shader, in metres.
 function surface(x,z){
@@ -216,13 +219,18 @@ function suspension(w,k,dt,accel){
   }
   const edge=Math.min(Math.abs(x-A*Math.round(x/A)),Math.abs(z-A*Math.round(z/A)));
   if(edge>H-.56)dy+=.08*clamp((edge-H+.56)*3,0,1);
-  k.wheels[i]+=((k.luft?0:dy)-k.wheels[i])*Math.min(1,dt*34);
+  // Independently damped springs. Subdivide long simulation steps.
+  const steps=Math.ceil(dt/.012),h=dt/steps;
+  for(let j=0;j<steps;j++){
+   k.wheelSpeed[i]+=(( (k.luft?0:dy)-k.wheels[i])*1640-55*k.wheelSpeed[i])*h;
+   k.wheels[i]+=k.wheelSpeed[i]*h;
+  }
   total+=k.wheels[i];
  }
  if(k.landung)k.spring=-1.24;
  k.spring+=((total*.25-k.heave)*184-17*k.spring)*dt;
  k.heave=clamp(k.heave+k.spring*dt,-.06,.15);
- const roll=(k.wheels[1]+k.wheels[3]-k.wheels[0]-k.wheels[2])*.33+k.lenk*Math.min(1,Math.abs(k.v)/15)*.082;
+ const roll=(k.wheels[1]+k.wheels[3]-k.wheels[0]-k.wheels[2])*.33+k.yawRate*clamp(k.v/16,-1,1)*.059;
  const pitch=(k.wheels[0]+k.wheels[1]-k.wheels[2]-k.wheels[3])*.32+clamp(accel,-25,18)*.003;
  k.roll+=(roll-k.roll)*Math.min(1,dt*8);
  k.pitch+=(pitch-k.pitch)*Math.min(1,dt*10);
@@ -235,22 +243,52 @@ function fahren(w,k,inp,dt,andere){
  const grip=p.grip*road*(k.wet?.91:1);
  const straight=Math.round(k.h/(Math.PI/2))*Math.PI/2;
  const assist=!inp.lenk&&Math.abs(straight-k.h)<.3&&k.v>3?p.assist*(straight-k.h)*5:0;
- k.lenk+=(clamp((inp.lenk||0)+assist,-1,1)-k.lenk)*Math.min(1,dt*p.steer);
+ const speed=Math.abs(k.v),dir=Math.sign(inp.lenk||0);
+ k.steerHold=dir&&dir===k.steerDir?k.steerHold+dt:0;k.steerDir=dir;
+ const ramp=inp.device==='keys'||inp.device==='touch';
+ const response=ramp?.43+.57*Math.min(1,k.steerHold/(inp.device==='touch'?.155:.115)):1;
+ const rate=!dir?18:dir*k.lenk<0?23:p.steer+2;
+ const steering=(inp.lenk||0)*response*(1-.12*clamp((speed-11)/12,0,1));
+ k.lenk+=(clamp(steering+assist,-1,1)-k.lenk)*(1-Math.exp(-dt*rate));
+ const hand=!!inp.hand&&k.v>4&&!k.luft;
+ k.contact=Math.max(0,k.contact-dt);k.scrape=Math.max(0,k.scrape-dt);
+ k.chain=Math.max(0,k.chain-dt);if(!k.chain)k.combo=0;
+ k.exitBoost=Math.max(0,k.exitBoost-dt);k.sling=Math.max(0,k.sling-dt);
+ k.nearLock=Math.max(0,k.nearLock-dt);
  if(inp.boost&&k.ladung>0&&k.boost<=0){k.ladung--;k.boost=BOOST_ZEIT;k.geboostet=(k.geboostet||0)+1;}
  k.boost=Math.max(0,k.boost-dt);
  const ux=Math.sin(k.h),uz=-Math.cos(k.h);
- let tow=0;
+ let tow=0,pullOut=false;
  for(const o of andere||[]){
   if(o===k||o.v<7||k.v<6||Math.cos(o.h-k.h)<.92)continue;
   const dx=o.x-k.x,dz=o.z-k.z,gap=dx*ux+dz*uz,offset=Math.abs(dx*uz-dz*ux);
+  if(gap>0&&gap<12&&offset>1.68&&offset<4.2&&k.v>=o.v-.5)pullOut=true;
   if(gap>2&&gap<15)tow=Math.max(tow,(1-gap/16)*Math.max(0,1-offset/2.1));
  }
  k.draft+=(tow-k.draft)*(1-Math.exp(-dt*3));
- const vmax=(k.boost>0?VBOOST:VMAX*(inp.tempo||1)+k.draft*2.7)*(k.surface==='grass'?.73:1);
+ // Bank a launch only by leaving the wake alongside a moving rival.
+ if(tow>.32)k.towTime=Math.min(1,k.towTime+dt);
+ else if(pullOut&&k.towTime>.46&&k.draft>.15&&k.v>9&&tow<.14&&!k.contact){
+  k.sling=.78;k.passes++;k.towTime=0;
+ }else k.towTime=Math.max(0,k.towTime-dt*.72);
+ const burst=k.exitBoost>0||k.sling>0;
+ const vmax=(k.boost>0?VBOOST:VMAX*(inp.tempo||1)+k.draft*2.7+(burst?3.7:0))*(k.surface==='grass'?.73:1);
  const gas=inp.gas||0,br=inp.bremse||0;
  let a=0;
  if(k.boost>0)a=16;
  else if(gas>0)a=k.v<0?20*gas:(k.v<vmax?gas*(4+8*(1-k.v/vmax)+k.draft*2):0);
+ k.shift=Math.max(0,k.shift-dt);
+ const limits=[0,5.6,10.6,15,19.5,24];
+ if(!k.shift&&!k.luft){
+  const next=speed>limits[k.gear]&&k.gear<5?k.gear+1:
+   k.gear>1&&speed<limits[k.gear-1]-1.45?k.gear-1:k.gear;
+  if(next!==k.gear){k.gear=next;k.shift=.145;}
+ }
+ const rpm=clamp(1150+speed/limits[k.gear]*6950+gas*(k.luft?2100:370),1100,8750);
+ k.rpm+=(rpm-k.rpm)*(1-Math.exp(-15*dt));
+ if(k.shift>.072&&a>0&&!k.boost)a*=.64;
+ if(burst&&gas&&!k.boost&&k.v<vmax)a+=5.8*gas;
+ if(hand)a-=6.4;
  if(br>0)a-=k.v>0.4?22*br*Math.min(1,grip):7*br;
  if(!gas&&!br&&k.boost<=0){const roll=2.5+.015*k.v*k.v;if(Math.abs(k.v)<roll*dt)k.v=0;else a-=Math.sign(k.v)*roll;}
  k.v+=a*dt;
@@ -258,38 +296,72 @@ function fahren(w,k,inp,dt,andere){
  k.v=clamp(k.v,VRUECK,VBOOST);
  const sp=Math.abs(k.v),greif=Math.min(1,sp/4)*(1-Math.min(.42,Math.max(0,(sp-8)/24)));
  const demand=clamp((sp-8)/7,0,1);
- const target=k.lenk*demand*.4*p.slip*(1+.35*br)/grip;
- k.drift+=(clamp(target,-.67,.67)-k.drift)*Math.min(1,dt*(k.profile==='easy'?10:6));
+ // Two axle contact patches, with longitudinal transfer and a shared friction budget.
+ const axle=offset=>{
+  const x=k.x+ux*offset,z=k.z+uz*offset;
+  const tyre=side=>{const t=surface(x-uz*side,z+ux*side);return t==='grass'?.69:t==='stone'?.91:1;};
+  return (tyre(.74)+tyre(-.74))*.5*p.grip*(k.wet?.91:1);
+ };
+ k.load+=(clamp(-a/24,-.56,.85)-k.load)*(1-Math.exp(-dt*9));
+ k.frontGrip=axle(.82)*(1+.19*k.load)*Math.sqrt(1-.27*br*br);
+ k.rearGrip=axle(-.85)*(1-.24*k.load)*(hand?.5:1-.06*gas*demand);
+ const counter=k.drift*k.lenk<0;
+ const help=k.profile==='easy'?.52:k.profile==='pro'?0:.16;
+ const target=k.lenk*demand*.4*p.slip*(1+.29*br)/k.rearGrip;
+ const catchRate=counter?12:!dir?7+help*7:7;
+ k.drift+=(clamp(target,-.67,.67)-k.drift)*(1-Math.exp(-dt*catchRate));
  k.slip=clamp(Math.abs(k.drift)*2.1+.2*br*demand,0,1);
  k.rutscht=Math.abs(k.drift)>.16&&k.v>9&&!k.luft;
- k.h=winkel(k.h+k.lenk*2.35*greif*p.turn*Math.min(1,grip+.05)*(k.luft?.5:1)*(k.v<0?-1:1)*dt);
+ const bite=clamp(k.frontGrip+.07,.55,1.05);
+ const rotation=k.lenk*2.35*greif*p.turn*bite+k.drift*(hand?.91:.28)-help*k.drift;
+ k.yawRate+=((k.v<0?-1:1)*rotation-k.yawRate)*(1-Math.exp(-dt*(k.luft?2:counter?22:16)));
+ k.h=winkel(k.h+k.yawRate*(k.luft?.5:1)*dt);
  // The body points into the corner while the tyres slide towards the outside.
  const travel=k.h-k.drift*.42,fx=Math.sin(travel),fz=-Math.cos(travel);
  const decay=Math.exp(-dt*8);
  k.slideX*=decay;k.slideZ*=decay;
- const vx=fx*k.v+k.slideX,vz=fz*k.v+k.slideZ;
- const sx=k.x+vx*dt,sz=k.z+vz*dt;
+ let vx=fx*k.v+k.slideX,vz=fz*k.v+k.slideZ;
+ const startX=k.x,startZ=k.z,sx=k.x+vx*dt,sz=k.z+vz*dt;
  let q=aufloesen(w,sx,sz,R_KART);
+ // Separate positional correction from impact velocity. Never bounce against
+ // a second kart as though it were also a stationary wall.
+ let nx=q.x-sx,nz=q.z-sz;
  for(const o of andere||[]){
   if(o===k)continue;
   const dx=q.x-o.x,dz=q.z-o.z,d=Math.hypot(dx,dz),min=2*R_KART+.1;
   if(d<min&&d>1e-6){
+   const ox=Math.sin(o.h-o.drift*.42),oz=-Math.cos(o.h-o.drift*.42);
+   const closing=((o.v*ox+o.slideX-vx)*dx+(o.v*oz+o.slideZ-vz)*dz)/d;
+   if(closing>0){
+    const j=.575*closing,ix=j*dx/d,iz=j*dz/d;
+    vx+=ix;vz+=iz;
+    k.v=clamp(vx*fx+vz*fz,VRUECK,VBOOST);
+    k.slideX=clamp(vx-k.v*fx,-7,7);k.slideZ=clamp(vz-k.v*fz,-7,7);
+    const ovx=o.v*ox+o.slideX-ix,ovz=o.v*oz+o.slideZ-iz;
+    o.v=clamp(ovx*ox+ovz*oz,VRUECK,VBOOST);
+    o.slideX=clamp(ovx-o.v*ox,-7,7);o.slideZ=clamp(ovz-o.v*oz,-7,7);
+    k.contact=o.contact=.45;k.hit=o.hit=j;
+   }
    const push=(min-d)/2;
    q.x+=dx/d*push;q.z+=dz/d*push;
    const safe=aufloesen(w,o.x-dx/d*push,o.z-dz/d*push,R_KART);
    o.x=safe.x;o.z=safe.z;
-   q=aufloesen(w,q.x,q.z,R_KART);
+   const corrected=aufloesen(w,q.x,q.z,R_KART);
+   nx+=corrected.x-q.x;nz+=corrected.z-q.z;q=corrected;
   }
  }
- const nx=q.x-sx,nz=q.z-sz,depth=Math.hypot(nx,nz);
- k.stoss=0;
+ const depth=Math.hypot(nx,nz);
+ k.stoss=k.hit||0;k.hit=0;
  if(depth>1e-6){
+  k.contact=.45;
+  k.impactX=q.x-nx/depth;k.impactZ=q.z-nz/depth;
+  if(sp>6&&Math.abs(vx*nz-vz*nx)/depth>sp*.72)k.scrape=.12;
   const impact=Math.max(0,-(vx*nx+vz*nz)/depth);
   const impulse=1.15*impact/depth;
   const tx=vx+nx*impulse,tz=vz+nz*impulse;
   k.v=clamp(tx*fx+tz*fz,VRUECK,VBOOST);
   k.slideX=clamp(tx-k.v*fx,-7,7);k.slideZ=clamp(tz-k.v*fz,-7,7);
-  k.stoss=impact>2?impact:0;
+  k.stoss=Math.max(k.stoss,impact>2?impact:0);
  }
  k.prevX=k.x;k.prevZ=k.z;
  k.x=q.x;k.z=q.z;k.rad+=k.v*dt/.28;
@@ -297,6 +369,30 @@ function fahren(w,k,inp,dt,andere){
  else if(k.rutscht&&k.ladung<3&&k.boost<=0){
   k.charge+=dt*k.slip*1.35;
   if(k.charge>=1){k.charge-=1;k.ladung++;k.driftWins=(k.driftWins||0)+1;}
+ }
+ // Cross the rear edge cleanly before awarding a near miss.
+ if(k.ladung<3&&!k.nearLock&&!k.contact&&k.v>10&&!k.luft)for(const car of w.autos||[]){
+  const along=car.quer?'z':'x',side=car.quer?'x':'z',sign=Math.sign(car.quer?uz:ux);
+  const gap=Math.abs(k[side]-car[side])-1.95;
+  if(gap>.025&&gap<.72&&(k[along]-car[along])*sign>=2.2&&
+    ((car.quer?startZ:startX)-car[along])*sign<2.2){
+   k.nearMiss++;k.nearLock=1.1;
+   if(k.ladung<3){k.charge+=.23;if(k.charge>=1){k.ladung++;k.charge--;}}
+   break;
+  }
+ }
+ if(k.contact||k.luft||k.v<7){
+  k.driftTime=k.stage=0;
+  if(k.contact)k.chain=k.combo=k.exitBoost=0;
+ }else if(k.rutscht){
+  k.driftTime+=dt*(.52+.65*k.slip);
+  k.stage=k.driftTime>.94?3:k.driftTime>.53?2:k.driftTime>.19?1:0;
+ }else if(!hand&&Math.abs(k.drift)<.105){
+  if(k.stage&&!br&&!k.boost&&gas>.1&&Math.abs(k.yawRate)<1.45){
+   k.combo=Math.min(4,k.combo+1);k.chain=5.5;
+   k.exitBoost=.12+.14*k.stage+.055*k.combo;k.exitLevel=k.stage;k.exitCount++;
+  }
+  k.stage=k.driftTime=0;
  }
  /* Bodenwelle: kurzer Sprung */
  k.landung=false;
@@ -488,7 +584,13 @@ function navSchritt(w,nav,k,dt){
  const ev=[];
  if(nav.fertig)return ev;
  const o=ort(w,k.x,k.z);
- if(o.knoten!=null){if(nav.im!==o.knoten){nav.im=o.knoten;}}
+ if(o.knoten!=null){
+  // A tight U-turn can reach the junction before the direction timer elapses.
+  if(nav.im==null&&o.knoten===nav.gerade.von&&nav.pfad[1]===o.knoten&&nav.pfad[0]===nav.gerade.nach){
+   nav.wendeUhr=0;nav.wenden++;wechsel(w,nav,nav.pfad[0],nav.pfad[1],ev,true);
+  }
+  nav.im=o.knoten;
+ }
  else if(o.kante!=null){
   const e=w.kanten[o.kante];
   if(nav.im!=null){

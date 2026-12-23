@@ -194,10 +194,13 @@ ok(d.querySelector('#halb0 .k-team').textContent==='Team Red'&&d.querySelector('
 /* Tastatur: W A S D fuer Team 1, Pfeile fuer Team 2 */
 S.tasten.add('arrowup');ok(S.eingabe(1).gas===1&&S.eingabe(0).gas===0,'Pfeiltasten steuern Team 2');S.tasten.clear();
 S.tasten.add('a');ok(S.eingabe(0).lenk<0&&S.eingabe(1).lenk===0,'W A S D steuern Team 1');S.tasten.clear();
+S.tasten.add('f');ok(S.eingabe(0).hand&&!S.eingabe(1).hand,'Handbremse links');S.tasten.clear();
+S.tasten.add('shift');ok(!S.eingabe(0).hand&&S.eingabe(1).hand,'Handbremse rechts');S.tasten.clear();
 /* Controller: jeder sein eigenes Kart */
 const knopf=v=>({pressed:v>0.5,value:v});
 const FAKE=[0,1].map(i=>({index:i,connected:true,axes:[0,0,0,0],buttons:Array.from({length:17},()=>knopf(0))}));
 S.padQuelle(()=>FAKE);
+FAKE[1].buttons[10]=knopf(1);S.padTick();ok(S.eingabe(1).hand&&!S.eingabe(0).hand,'L3 fuer Handbremse');FAKE[1].buttons[10]=knopf(0);
 FAKE[1].buttons[7]=knopf(1);S.padTick();ok(S.eingabe(1).gas===1&&S.eingabe(0).gas===0,'R2 von Controller 2 gibt Gas fuer Team 2');
 FAKE[1].buttons[7]=knopf(0);FAKE[0].axes=[-1,0,0,0];S.padTick();ok(S.eingabe(0).lenk<-0.9&&S.eingabe(1).lenk===0,'linker Stick lenkt');FAKE[0].axes=[0,0,0,0];
 FAKE[0].buttons[9]=knopf(1);S.padTick();ok(G.pause&&!d.getElementById('pause').hidden,'Options pausiert');FAKE[0].buttons[9]=knopf(0);S.padTick();
@@ -362,4 +365,48 @@ for(const [einst,tier] of [[{schoen:false},'performance'],[{schoen:true},'qualit
  ok(page.window.document.querySelector('input[name=tier]:checked').value===tier,'Grafikstufe wiederhergestellt: '+tier);
  page.window.close();
 }
+/* Driving Evolution: independent inputs, axle load, gearbox and clean manoeuvres. */
+{
+ const flat={kisten:[],kreise:[],huckel:[]};
+ const car=(v=16)=>Object.assign(L.kart(0,28,0),{v});
+ const drive=(k,cmd,n)=>{for(let i=0;i<n;i++)L.fahren(flat,k,cmd,.016,[k]);};
+ const tap=car(),stick=car();
+ drive(tap,{lenk:1,device:'keys'},2);drive(stick,{lenk:1,device:'pad'},2);
+ ok(tap.lenk>0&&tap.lenk<stick.lenk,'Kurzer Tastendruck erlaubt feine Lenkkorrekturen');
+ drive(tap,{lenk:1,device:'keys'},16);ok(tap.lenk>.8,'Lenkung baut sich progressiv auf');
+ drive(tap,{},12);ok(tap.lenk<.05,'Lenkung stellt sich schnell zurueck');
+ const slide=car(),brake=car();
+ drive(slide,{hand:true,lenk:1},8);drive(brake,{bremse:.55,lenk:1},8);
+ ok(slide.rearGrip<brake.rearGrip&&brake.frontGrip>brake.rearGrip&&brake.load>0,'Bremslast und Handbremse an getrennten Achsen');
+ const gears=car(0);drive(gears,{gas:1},150);
+ ok(gears.gear>=3&&gears.rpm>4000&&gears.rpm<=8750,'Gangwechsel und Drehzahl');
+ drive(gears,{bremse:1},46);ok(gears.gear===1,'Herunterschalten beim Bremsen');
+ const durations=[];
+ for(const [ticks,stage] of [[30,1],[54,2],[78,3]]){
+  const k=car();
+  // Keep the contact patches on uniform asphalt for this tyre test.
+  for(let i=0;i<ticks;i++){k.x=0;k.z=28;drive(k,{gas:1,lenk:.9,hand:i<12},1);}
+  ok(k.stage===stage,'Driftstufe '+stage);
+  for(let i=0;i<25&&!k.exitCount;i++){k.x=0;k.z=28;drive(k,{gas:1},1);}
+  ok(k.exitLevel===stage&&k.combo===1&&k.exitBoost>0,'Kontrollierter Kurvenausgang '+stage);
+  durations.push(k.exitBoost);
+  drive(k,{gas:1},2);ok(k.exitCount===1,'Kein doppelter Turbo');
+ }
+ ok(durations[0]<durations[1]&&durations[1]<durations[2],'Steigende Dauer der drei Turbos');
+ const crash=Object.assign(car(),{stage:3,combo:2,chain:4,contact:.3});
+ drive(crash,{gas:1},1);ok(!crash.exitBoost&&!crash.combo&&!crash.stage,'Kontakt bricht Kombo ab');
+ const rear=car(14),front=car(6);front.z-=2.2;
+ L.fahren(flat,rear,{gas:1},.016,[rear,front]);
+ ok(front.v>6&&rear.v>0&&rear.v<14&&Math.abs(front.v+rear.v-20)<.18,'Impulsuebertragung ohne zweiten Wandstoss');
+ const follower=car(15),leader=car(14);
+ leader.z-=6;
+ for(let i=0;i<42;i++){follower.z=28;L.fahren(flat,follower,{gas:1},.016,[follower,leader]);}
+ leader.x=2.3;L.fahren(flat,follower,{gas:1},.016,[follower,leader]);
+ ok(follower.passes===1&&follower.sling>0,'Seitlich aus dem Windschatten beschleunigen');
+ const close=car();close.x=3.5;close.charge=.85;
+ L.fahren({...flat,autos:[{x:5.85,z:30.1,quer:true}]},close,{gas:1},.016);
+ ok(close.nearMiss===1&&close.ladung===1&&close.charge>0,'Knappes Vorbeifahren fuellt Ladung auf');
+ ok(!d.getElementById('line').checked,'Ideallinie bleibt freiwillig');
+}
+
 modelle.then(()=>console.log('stadt: '+checks+' Pruefungen bestanden')).catch(e=>{console.error(e);process.exit(1);});

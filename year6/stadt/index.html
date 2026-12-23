@@ -5,12 +5,12 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Basecamp">
 <meta name="theme-color" content="#0D1017"><title>Town Race · Year 6</title>
-<link rel="stylesheet" href="../../assets/fonts.css?v=2"><link rel="stylesheet" href="style.css?v=20261223-radiance">
+<link rel="stylesheet" href="../../assets/fonts.css?v=2"><link rel="stylesheet" href="style.css?v=20261223-evolution">
 </head><body><main class="stadt">
 <section id="menu">
  <header><a href="../games/">← Games</a><span>TOWN RACE · YEAR 6</span></header>
  <div class="held">
-  <img src="start.webp?v=20261223-radiance" width="1440" height="630" alt="">
+  <img src="start.webp?v=20261223-evolution" width="1440" height="630" alt="">
   <div class="held-text"><p class="marke">Hilltop Town</p><h1>Town Race</h1>
   <p class="lead">Listen to the navigator and race through town. Can you reach the finish without a wrong turn?</p></div>
  </div>
@@ -59,6 +59,7 @@
   <label><input type="radio" name="view" value="low">Low</label>
   <label><input type="radio" name="view" value="cockpit">Cockpit</label>
  </fieldset>
+ <label class="rumble"><input type="checkbox" id="line"> Racing line · follow green, slow down on amber, brake on red (solo practice)</label>
  <label class="rumble"><input type="checkbox" id="vibration" checked> Controller vibration when supported</label>
  <h2>Settings</h2>
  <div class="einstellungen">
@@ -100,14 +101,15 @@
  <h2>Controls</h2>
  <p id="padStatus" class="pad-status" aria-live="polite"></p>
  <ul class="steuerung">
-  <li><b>Controller (PlayStation or Xbox):</b> left stick = steer, R2 / RT = go, L2 / LT = brake and reverse, □ / X or R1 = turbo, △ / Y = hear the directions again, L1 = horn, Options / Menu = pause.</li>
-  <li><b>Keyboard, one player:</b> W A S D or arrow keys, Space = turbo, R = hear the directions again, Esc = pause, M = map (free drive).</li>
-  <li><b>Keyboard, two teams:</b> Team 1: W A S D, E = turbo, Q = directions again. Team 2: arrow keys, Enter = turbo, Backspace = directions again.</li>
+  <li><b>Controller (PlayStation or Xbox):</b> left stick = steer, R2 / RT = go, L2 / LT = brake and reverse, □ / X or R1 = turbo, △ / Y = hear the directions again, press left stick = handbrake, L1 = horn, Options / Menu = pause.</li>
+  <li><b>Keyboard, one player:</b> W A S D or arrow keys, Space = turbo, F or Shift = handbrake, R = hear the directions again, Esc = pause, M = map (free drive).</li>
+  <li><b>Keyboard, two teams:</b> Team 1: W A S D, E = turbo, F = handbrake, Q = directions again. Team 2: arrow keys, Enter = turbo, Shift = handbrake, Backspace = directions again.</li>
   <li><b>Phone, tablet, whiteboard:</b> the buttons on the screen. Tip: switch on <i>easy driving</i>.</li>
   <li><b>Change camera</b> with C (team 2 uses V), the right stick button or the pause menu.</li>
-  <li><b>Perfect Start</b> · Press the accelerator just as GO appears for a short boost.</li>
+  <li><b>Perfect Start</b> · Tap the accelerator when the launch bar turns green. Hold it through GO.</li>
   <li><b>Perfect Corner</b> · Take the correct turn at speed without a crash or a slide for extra energy.</li>
-  <li><b>Drift Boost</b> · Slide through fast bends to fill the bar. Follow closely behind a moving rival for a slipstream.</li>
+  <li><b>Drift Boost</b> · Tap the handbrake while turning, then steer back and accelerate. Blue, orange and purple sparks mean longer boosts. Link slides for a combo.</li>
+  <li><b>Slipstream</b> · Follow a rival, then pull out to pass. Clear parked cars closely without contact for extra energy.</li>
   <li><b>Turbo:</b> every correct turn gives you one turbo (⚡, up to three).</li>
  </ul>
 </section>
@@ -138,23 +140,23 @@
   <div class="karte" aria-live="polite"><div class="k-kopf"><span class="k-team"></span><button class="k-hoer" type="button" data-hoer="0" aria-label="Hear the directions again">🔊</button></div><p class="k-text" lang="en"></p></div>
   <div class="driveInfo" hidden><span></span><i></i></div>
   <div class="tempo" aria-hidden="true"></div>
-  <div class="tacho" aria-hidden="true"><b>0</b> km/h</div>
+  <div class="tacho" aria-hidden="true"><b>0</b> km/h <small class="rev"></small></div>
   <div class="status"><span class="s-platz" hidden></span><span class="s-zeit">0:00.0</span><span class="s-fehler" title="wrong turns">✗ 0</span><span class="s-turbo" title="turbo">⚡</span></div>
   <p class="meldung" hidden></p>
   <div class="ziel-banner" hidden></div>
   <div class="touch links"><button type="button" data-t="links" aria-label="steer left">◀</button><button type="button" data-t="rechts" aria-label="steer right">▶</button></div>
-  <div class="touch rechts"><button type="button" data-t="turbo" class="t-turbo" aria-label="turbo">⚡</button><button type="button" data-t="bremse" aria-label="brake">▼</button><button type="button" data-t="gas" class="t-gas" aria-label="go">▲</button></div>
+  <div class="touch rechts"><button type="button" data-t="hand" aria-label="handbrake">Drift</button><button type="button" data-t="turbo" class="t-turbo" aria-label="turbo">⚡</button><button type="button" data-t="bremse" aria-label="brake">▼</button><button type="button" data-t="gas" class="t-gas" aria-label="go">▲</button></div>
  </div>
  <div id="halb1" class="halb">
   <div class="karte" aria-live="polite"><div class="k-kopf"><span class="k-team"></span><button class="k-hoer" type="button" data-hoer="1" aria-label="Hear the directions again">🔊</button></div><p class="k-text" lang="en"></p></div>
   <div class="driveInfo" hidden><span></span><i></i></div>
   <div class="tempo" aria-hidden="true"></div>
-  <div class="tacho" aria-hidden="true"><b>0</b> km/h</div>
+  <div class="tacho" aria-hidden="true"><b>0</b> km/h <small class="rev"></small></div>
   <div class="status"><span class="s-platz" hidden></span><span class="s-zeit">0:00.0</span><span class="s-fehler" title="wrong turns">✗ 0</span><span class="s-turbo" title="turbo">⚡</span></div>
   <p class="meldung" hidden></p>
   <div class="ziel-banner" hidden></div>
   <div class="touch links"><button type="button" data-t="links" aria-label="steer left">◀</button><button type="button" data-t="rechts" aria-label="steer right">▶</button></div>
-  <div class="touch rechts"><button type="button" data-t="turbo" class="t-turbo" aria-label="turbo">⚡</button><button type="button" data-t="bremse" aria-label="brake">▼</button><button type="button" data-t="gas" class="t-gas" aria-label="go">▲</button></div>
+  <div class="touch rechts"><button type="button" data-t="hand" aria-label="handbrake">Drift</button><button type="button" data-t="turbo" class="t-turbo" aria-label="turbo">⚡</button><button type="button" data-t="bremse" aria-label="brake">▼</button><button type="button" data-t="gas" class="t-gas" aria-label="go">▲</button></div>
  </div>
  <div id="frei" class="frei-hud" hidden><p id="freiOrt" lang="en"></p><canvas id="mini" width="220" height="180" aria-hidden="true"></canvas></div>
  <div id="duelBar" hidden><span id="redTeam"></span><b id="redScore"></b><strong id="round"></strong><b id="blueScore"></b><span id="blueTeam"></span></div>
@@ -193,11 +195,11 @@
  <div class="over-knoepfe"><button id="gleich" class="primaer gross" type="button">Same route again</button><button id="neu" type="button">New race</button><button id="overMenu" type="button">Menu</button></div>
 </section>
 </main>
-<script src="daten.js?v=20261223-radiance"></script>
-<script src="bild.js?v=20261223-radiance"></script>
-<script src="logik.js?v=20261223-radiance"></script>
-<script src="musik.js?v=20261223-radiance"></script>
-<script src="spiel.js?v=20261223-radiance"></script>
-<script type="module" src="modelle.js?v=20261223-radiance"></script>
-<script type="module" src="render.js?v=20261223-radiance"></script>
+<script src="daten.js?v=20261223-evolution"></script>
+<script src="bild.js?v=20261223-evolution"></script>
+<script src="logik.js?v=20261223-evolution"></script>
+<script src="musik.js?v=20261223-evolution"></script>
+<script src="spiel.js?v=20261223-evolution"></script>
+<script type="module" src="modelle.js?v=20261223-evolution"></script>
+<script type="module" src="render.js?v=20261223-evolution"></script>
 </body></html>
