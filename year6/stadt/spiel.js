@@ -852,6 +852,8 @@ function starte3d(ohneFotos){
  fertig();
  if(!schleifeLaeuft){schleifeLaeuft=true;zuletzt=uhr();requestAnimationFrame(schleife);}
 }
+/* Hat das Geraet die Grafik entzogen (App im Hintergrund), die Stadt danach neu aufbauen */
+if($('welt'))$('welt').addEventListener('webglcontextrestored',()=>{if(G.zustand==='spiel'&&R){weltNeu=true;starte3d();}});
 window.addEventListener('stadtrender',()=>{if(G.zustand==='spiel'||G.zustand==='laden')starte3d();});
 function schleife(){
  const jetzt=uhr(),dt=Math.min(0.05,Math.max(0,jetzt-zuletzt));zuletzt=jetzt;

@@ -12,25 +12,39 @@ import * as THREE from '../schule/vendor/three.module.min.js';
 const SCHRIFT='"Bricolage Grotesque", Inter, system-ui, sans-serif';
 const _q=new THREE.Quaternion(),_e=new THREE.Euler(),_v=new THREE.Vector3(),_n=new THREE.Vector3(),_c=new THREE.Color(),_nm=new THREE.Matrix3(),_a=new THREE.Vector3(),_b=new THREE.Vector3();
 function mat(x,y,z,sx,sy,sz,rx,ry,rz){_e.set(rx||0,ry||0,rz||0);_q.setFromEuler(_e);return new THREE.Matrix4().compose(new THREE.Vector3(x,y,z),_q.clone(),new THREE.Vector3(sx,sy,sz));}
+/* Gleiche Ecken nur einmal: spart in der fertigen Stadt mehr als ein Drittel des Speichers */
+function schweissen(g){
+ const A=['position','normal','uv'].map(k=>g.attributes[k]),n=g.index?g.index.count:A[0].count,neu=[[],[],[]],index=[],gesehen=new Map();
+ for(let i=0;i<n;i++){const k=g.index?g.index.getX(i):i,w=A.map(a=>Array.from(a.array.subarray(k*a.itemSize,(k+1)*a.itemSize))),s=w.flat().map(x=>Math.round(x*1e5)).join();
+  let j=gesehen.get(s);if(j===undefined){j=gesehen.size;gesehen.set(s,j);w.forEach((x,q)=>neu[q].push(...x));}index.push(j);}
+ const h=new THREE.BufferGeometry();['position','normal','uv'].forEach((k,q)=>h.setAttribute(k,new THREE.Float32BufferAttribute(neu[q],A[q].itemSize)));h.setIndex(index);return h;
+}
+/* Wachsende Zahlenliste: 4 statt 8 Byte je Zahl und kein Umkopieren am Ende im Doppelten */
+class Liste{
+ constructor(T=Float32Array){this.T=T;this.a=new T(96);this.length=0;}
+ push(...w){const n=this.length;if(n+w.length>this.a.length){const b=new this.T(Math.ceil(this.a.length*1.7)+w.length);b.set(this.a);this.a=b;}for(let i=0;i<w.length;i++)this.a[n+i]=w[i];return this.length=n+w.length;}
+ fest(){const f=this.a.slice(0,this.length);this.a=new this.T(0);this.length=0;return f;}
+}
 const V={
- box:new THREE.BoxGeometry(1,1,1).toNonIndexed(),
- zyl:new THREE.CylinderGeometry(1,1,1,12,1).toNonIndexed(),
- zyl6:new THREE.CylinderGeometry(1,1,1,6,1).toNonIndexed(),
- kegel4:new THREE.ConeGeometry(1,1,4,1).toNonIndexed(),
- kegel:new THREE.ConeGeometry(1,1,10,1).toNonIndexed(),
- kugel:new THREE.IcosahedronGeometry(1,1).toNonIndexed(),
- kugel0:new THREE.IcosahedronGeometry(1,0).toNonIndexed(),
- ebene:new THREE.PlaneGeometry(1,1).toNonIndexed(),
- ring:new THREE.RingGeometry(0.92,1,40,1).toNonIndexed(),
- scheibe:new THREE.CircleGeometry(1,28).toNonIndexed(),
- rad:new THREE.CylinderGeometry(1,1,1,16,1).toNonIndexed(),
- huegel:new THREE.SphereGeometry(1,18,10).toNonIndexed()
+ box:schweissen(new THREE.BoxGeometry(1,1,1)),
+ zyl:schweissen(new THREE.CylinderGeometry(1,1,1,12,1)),
+ zyl6:schweissen(new THREE.CylinderGeometry(1,1,1,6,1)),
+ kegel4:schweissen(new THREE.ConeGeometry(1,1,4,1)),
+ kegel:schweissen(new THREE.ConeGeometry(1,1,10,1)),
+ kugel:schweissen(new THREE.IcosahedronGeometry(1,1)),
+ kugel0:schweissen(new THREE.IcosahedronGeometry(1,0)),
+ ebene:schweissen(new THREE.PlaneGeometry(1,1)),
+ ring:schweissen(new THREE.RingGeometry(0.92,1,40,1)),
+ scheibe:schweissen(new THREE.CircleGeometry(1,28)),
+ rad:schweissen(new THREE.CylinderGeometry(1,1,1,16,1)),
+ huegel:schweissen(new THREE.SphereGeometry(1,18,10))
 };
 
 /* ---------- Sammler: viele Teile, ein Mesh ---------- */
 class Sammler{
- constructor(){this.p=[];this.n=[];this.c=[];this.u=[];}
+ constructor(){this.p=new Liste();this.n=new Liste();this.c=new Liste();this.u=new Liste();this.i=new Liste(Uint32Array);this.voll=false;}
  add(geo,m,farbe,rect){
+  const start=this.p.length/3;
   const P=geo.attributes.position,N=geo.attributes.normal,U=geo.attributes.uv;
   _nm.getNormalMatrix(m);_c.set(farbe||'#FFFFFF');
   for(let i=0;i<P.count;i++){
@@ -44,12 +58,19 @@ class Sammler{
     this.u.push(x>z?_v.z:_v.x,y>Math.max(x,z)?(x>z?_v.x:_v.z):_v.y);
    }
   }
+  const I=geo.index;/* gespiegelte Teile behalten ihre Laufrichtung wie bisher */
+  if(I)for(let i=0;i<I.count;i++)this.i.push(start+I.getX(i));else for(let i=0;i<P.count;i++)this.i.push(start+i);
  }
  quader(x1,y1,z1,x2,y2,z2,farbe,rect){this.add(V.box,mat((x1+x2)/2,(y1+y2)/2,(z1+z2)/2,Math.abs(x2-x1)||0.001,Math.abs(y2-y1)||0.001,Math.abs(z2-z1)||0.001),farbe,rect);}
  /* Dreieck/Viereck: a unten links, b unten rechts, c oben rechts, (d oben links) von vorn gesehen */
  tri(a,b,c,farbe,uv){_a.set(b[0]-a[0],b[1]-a[1],b[2]-a[2]);_b.set(c[0]-a[0],c[1]-a[1],c[2]-a[2]);_n.crossVectors(_a,_b).normalize();_c.set(farbe||'#FFFFFF');
-  const u=uv||[[0,0],[1,0],[1,1]];[a,b,c].forEach((p,i)=>{this.p.push(p[0],p[1],p[2]);this.n.push(_n.x,_n.y,_n.z);this.c.push(_c.r,_c.g,_c.b);this.u.push(u[i][0],u[i][1]);});}
- quad(a,b,c,d,farbe,uv){const r=uv||[0,0,1,1];this.tri(a,b,c,farbe,[[r[0],r[1]],[r[2],r[1]],[r[2],r[3]]]);this.tri(a,c,d,farbe,[[r[0],r[1]],[r[2],r[3]],[r[0],r[3]]]);}
+  const s=this.p.length/3,u=uv||[[0,0],[1,0],[1,1]];this.i.push(s,s+1,s+2);[a,b,c].forEach((p,i)=>{this.p.push(p[0],p[1],p[2]);this.n.push(_n.x,_n.y,_n.z);this.c.push(_c.r,_c.g,_c.b);this.u.push(u[i][0],u[i][1]);});}
+ quad(a,b,c,d,farbe,uv){const r=uv||[0,0,1,1];
+  /* ebenes Viereck: vier Ecken genuegen */
+  _a.set(b[0]-a[0],b[1]-a[1],b[2]-a[2]);_b.set(c[0]-a[0],c[1]-a[1],c[2]-a[2]);_n.crossVectors(_a,_b).normalize();_a.set(d[0]-a[0],d[1]-a[1],d[2]-a[2]);_v.crossVectors(_b,_a).normalize();
+  if(_n.dot(_v)>.999999){const s=this.p.length/3;_c.set(farbe||'#FFFFFF');for(const p of [a,b,c,d]){this.p.push(p[0],p[1],p[2]);this.n.push(_n.x,_n.y,_n.z);this.c.push(_c.r,_c.g,_c.b);}
+   this.u.push(r[0],r[1],r[2],r[1]);this.u.push(r[2],r[3],r[0],r[3]);this.i.push(s,s+1,s+2,s,s+2,s+3);return;}
+  this.tri(a,b,c,farbe,[[r[0],r[1]],[r[2],r[1]],[r[2],r[3]]]);this.tri(a,c,d,farbe,[[r[0],r[1]],[r[2],r[3]],[r[0],r[3]]]);}
  /* senkrechte Wand von (ax,az) nach (bx,bz), Vorderseite links vom Weg a->b gesehen */
  wand(ax,az,bx,bz,y1,y2,farbe,uv){this.quad([ax,y1,az],[bx,y1,bz],[bx,y2,bz],[ax,y2,az],farbe,uv);}
  /* Netz aus modelle.js uebernehmen; stellung(p,n,k) verformt, joints fuellt das Gelenk-Attribut */
@@ -57,15 +78,15 @@ class Sammler{
   while(joints.length<this.p.length)joints.push(0,0,0);
   _nm.getNormalMatrix(m);const n=N.p.length/3,P=[],Q=[],J=[];
   for(let k=0;k<n;k++){const p=new THREE.Vector3().fromArray(N.p,k*3),q=new THREE.Vector3().fromArray(N.n,k*3);J.push(gelenk(stellung(p,q,k)));P.push(p.applyMatrix4(m));Q.push(q.applyMatrix3(_nm).normalize());}
-  for(const k of N.i){const p=P[k],q=Q[k];this.p.push(p.x,p.y,p.z);this.n.push(q.x,q.y,q.z);this.c.push(N.c[k*3],N.c[k*3+1],N.c[k*3+2]);this.u.push(0,0);joints.push(...J[k]);}
+  const s=this.p.length/3;for(let k=0;k<n;k++){const p=P[k],q=Q[k];this.p.push(p.x,p.y,p.z);this.n.push(q.x,q.y,q.z);this.c.push(N.c[k*3],N.c[k*3+1],N.c[k*3+2]);this.u.push(0,0);joints.push(...J[k]);}
+  for(const k of N.i)this.i.push(s+k);
  }
- leer(){return this.p.length===0;}
+ leer(){return !this.voll&&this.p.length===0;}
  mesh(material){
   const g=new THREE.BufferGeometry();
-  g.setAttribute('position',new THREE.Float32BufferAttribute(this.p,3));
-  g.setAttribute('normal',new THREE.Float32BufferAttribute(this.n,3));
-  g.setAttribute('color',new THREE.Float32BufferAttribute(this.c,3));
-  g.setAttribute('uv',new THREE.Float32BufferAttribute(this.u,2));
+  /* fest() gibt die Zwischenlisten sofort frei; ein Sammler wird genau einmal zum Netz */
+  const f=(k,l,n)=>g.setAttribute(k,new THREE.BufferAttribute(l.fest(),n));this.voll=true;
+  f('position',this.p,3);f('normal',this.n,3);f('color',this.c,3);f('uv',this.u,2);g.setIndex(new THREE.BufferAttribute(this.i.fest(),1));
   g.computeBoundingSphere();
   return new THREE.Mesh(g,material);
  }
@@ -75,17 +96,17 @@ function seitenWand(x1,z1,x2,z2,s){return s===0?[x2,z1,x1,z1]:s===2?[x1,z2,x2,z2
 
 /* ---------- Atlas: viele Schilder auf einer Leinwand ---------- */
 class Atlas{
- constructor(w,h){this.c=document.createElement('canvas');this.c.width=w;this.c.height=h;this.g=this.c.getContext('2d');this.x=0;this.y=0;this.zeile=0;this.auftraege=[];
+ constructor(w,h,mass=1){/* w x h ist das Raster zum Zeichnen; mass verkleinert die Leinwand */this.w=w;this.h=h;this.mass=mass;this.c=document.createElement('canvas');this.c.width=w*mass;this.c.height=h*mass;this.g=this.c.getContext('2d');this.x=0;this.y=0;this.zeile=0;this.auftraege=[];
   this.tex=new THREE.CanvasTexture(this.c);this.tex.colorSpace=THREE.SRGBColorSpace;this.tex.anisotropy=8;}
  add(w,h,mal){
-  if(this.x+w>this.c.width){this.x=0;this.y+=this.zeile+2;this.zeile=0;}
-  if(this.y+h>this.c.height)console.warn('Atlas voll');
+  if(this.x+w>this.w){this.x=0;this.y+=this.zeile+2;this.zeile=0;}
+  if(this.y+h>this.h)console.warn('Atlas voll');
   const x=this.x,y=this.y;this.x+=w+2;this.zeile=Math.max(this.zeile,h);
   this.auftraege.push({x,y,w,h,mal});
-  const W=this.c.width,H=this.c.height;
+  const W=this.w,H=this.h;
   return [(x+0.5)/W,1-(y+h-0.5)/H,(x+w-0.5)/W,1-(y+0.5)/H];
  }
- malen(){const g=this.g;g.clearRect(0,0,this.c.width,this.c.height);
+ malen(){const g=this.g;g.setTransform(this.mass,0,0,this.mass,0,0);g.clearRect(0,0,this.w,this.h);
   for(const a of this.auftraege){g.save();g.beginPath();g.rect(a.x,a.y,a.w,a.h);g.clip();g.translate(a.x,a.y);a.mal(g,a.w,a.h);g.restore();}
   this.tex.needsUpdate=true;}
 }
@@ -108,7 +129,7 @@ const STILE=[
  {wand:'#E8C9B6',ziegel:false,tuer:'#3A6EA5',rahmen:'#FFFFFF',dach:'#3E434A'}];
 /* Stufe Maximum: Fotos statt gezeichneter Flaechen (fotos/, siehe fotos/QUELLEN.md).
    FOTO[name] = {farbe,normal,rau}; null = gezeichnet wie in den anderen Stufen. */
-let FOTO=null;
+let FOTO=null,KLEIN=false;
 function kacheln(g,bild,W,H,nx,ny){for(let y=0;y<ny;y++)for(let x=0;x<nx;x++)g.drawImage(bild,x*W/nx,y*H/ny,W/nx,H/ny);}
 const wandFoto=st=>st.ziegel?['ziegel',2,2]:['putz',2,1];
 function wandGrund(g,W,H,st){
@@ -221,7 +242,7 @@ function fassadeLaden(abend,typ){return leinwand(512,360,(g,W,H)=>{
 },null);}
 /* Relief und Rauheit passend zur Fassade: Fenster und Tuer sind glatt, das Glas spiegelt */
 function wandRelief(st,haus,rau){
- const t=leinwand(1024,720,g=>{const W=256,H=180;g.scale(4,4);
+ const mass=KLEIN?2:4,t=leinwand(256*mass,180*mass,g=>{const W=256,H=180;g.scale(mass,mass);
   const [name,nx,ny]=wandFoto(st);kacheln(g,FOTO[name][rau?'rau':'normal'],W,H,nx,ny);
   const felder=haus?[[28,24,72,156],[122,42,112,110]]:[[76,26,104,126]],glas=haus?[[133,55,90,86]]:[[87,39,82,102]];
   g.fillStyle=rau?'#9a9a9a':'#8080ff';for(const f of felder)g.fillRect(...f);
@@ -239,10 +260,14 @@ function stein(farbe){return leinwand(256,256,(g,W,H)=>{g.fillStyle=farbe;g.fill
 export function init(canvas,welt,opts={}){
  const L=window.StadtLogik,D=welt.daten,A=L.A,H=L.H,GEH=L.GEH;
  const tier=opts.tier||(opts.schoen===false?'performance':'quality');
- FOTO=tier==='maximum'&&opts.fotos||null;
+ FOTO=tier==='maximum'&&opts.fotos||null;KLEIN=!!opts.mobil&&Math.min(screen.width||9999,screen.height||9999)<=500;
  const maximal=!!FOTO,ultra=tier==='ultra'||tier==='maximum',schoen=tier!=='performance',night=!!opts.night,abend=night||!!opts.abend;
  const renderer=new THREE.WebGLRenderer({canvas,antialias:!opts.mobil&&!schoen,powerPreference:'high-performance'});
  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,ultra?(opts.mobil?1.5:2):schoen?1.35:1));
+ /* Handys und iPads geben einer Seite wenig Speicher. klein = Handy, spar = Handy oder iPad:
+    dort Texturen passend zur Bildschirmgroesse, sonst bricht iOS die Seite ab. */
+ const klein=!!opts.mobil&&Math.min(screen.width||9999,screen.height||9999)<=500,
+  spar=klein||(!!opts.mobil&&/iPad|iPhone|Mac/.test(navigator.userAgent));
  const scene=new THREE.Scene();
  const HORIZONT=night?'#354476':abend?'#eb8a88':'#c2dbec';
  scene.background=new THREE.Color(HORIZONT);
@@ -286,7 +311,7 @@ export function init(canvas,welt,opts={}){
  const surfaceMaps=new Map();
  function maps(source){
   if(surfaceMaps.has(source))return surfaceMaps.get(source);
-  const w=source?Math.min(ultra?512:256,source.image.width):128;
+  const w=source?Math.min(ultra&&!klein?512:256,source.image.width):128;
   const h=source?Math.round(w*source.image.height/source.image.width):w;
   const c=document.createElement('canvas');c.width=w;c.height=h;
   const ctx=c.getContext('2d');
@@ -321,13 +346,15 @@ export function init(canvas,welt,opts={}){
 
  const farbig=lam({vertexColors:true});
  /* Fototextur fuer Flaechen in Weltmetern: groesse = Kantenlaenge eines Fotos */
- const fotoTex=(name,art,groesse)=>{const t=new THREE.Texture(FOTO[name][art]);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(1/groesse,1/groesse);
+ const fotoBild=new Map();   // am Handy halb so gross und je Bild nur einmal
+ const foto=(name,art)=>{const b=FOTO[name][art];if(!klein)return b;const k=name+art;if(!fotoBild.has(k)){const c=document.createElement('canvas');c.width=c.height=512;c.getContext('2d').drawImage(b,0,0,512,512);fotoBild.set(k,new THREE.Source(c));}return fotoBild.get(k);};
+ const fotoTex=(name,art,groesse)=>{const q=foto(name,art),t=new THREE.Texture(q.isSource?undefined:q);if(q.isSource)t.source=q;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(1/groesse,1/groesse);
   t.anisotropy=renderer.capabilities.getMaxAnisotropy();t.colorSpace=art==='farbe'?THREE.SRGBColorSpace:THREE.NoColorSpace;t.needsUpdate=true;return t;};
  const echt=(o,spiegel=.5)=>{const m=new THREE.MeshStandardMaterial(Object.assign({roughness:1,metalness:0},o));m.envMapIntensity=spiegel;return m;};
  /* Bodenflaeche: im Maximum als Foto, sonst wie bisher gezeichnet */
  const boden=(name,groesse,tex,relief=1)=>FOTO&&FOTO[name]?echt({vertexColors:true,map:fotoTex(name,'farbe',groesse),normalMap:fotoTex(name,'normal',groesse),roughnessMap:fotoTex(name,'rau',groesse),normalScale:new THREE.Vector2(relief,relief)},.3):lam({map:tex,vertexColors:true});
  const leaves=new Sammler();
- const M=window.StadtModelle,fein=ultra?.9:schoen?.45:.2,baeume=[];
+ const M=window.StadtModelle,fein=ultra&&!klein?.9:schoen?.45:.2,baeume=[];
  const grid=Float32Array.from({length:65536},L.zufall(.6139));
  function noise(x,y,w,h){
   const a=x*w,b=y*h,i=Math.floor(a),j=Math.floor(b);
@@ -730,7 +757,7 @@ export function init(canvas,welt,opts={}){
 
  /* ===== Fassaden-Materialien ===== */
  const FO=STILE.map(()=>new Sammler()),FE=STILE.map(()=>new Sammler()),FL=[0,1,2,3].map(()=>new Sammler()),ST=new Sammler(),STD=new Sammler();
- const res=ultra?4:schoen?2:1,texO=STILE.map(st=>fassadeOben(st,res)),texE=STILE.map(st=>fassadeHaus(st,res)),texL=FL.map((_,i)=>fassadeLaden(abend,i)),texStein=stein('#B9B2A4'),texSteinD=stein('#8F8B85');
+ const res=ultra&&!klein?4:schoen?2:1,texO=STILE.map(st=>fassadeOben(st,res)),texE=STILE.map(st=>fassadeHaus(st,res)),texL=FL.map((_,i)=>fassadeLaden(abend,i)),texStein=stein('#B9B2A4'),texSteinD=stein('#8F8B85');
  const STOCK=3.1;
  /* Wand mit Kacheln (ganze Achsen) */
  function kachelWand(ziel,ax,az,bx,bz,y1,y2,breite,farbe){const len=Math.hypot(bx-ax,bz-az),n=Math.max(1,Math.round(len/breite));ziel.wand(ax,az,bx,bz,y1,y2,farbe||'#FFFFFF',[0,0,n,(y2-y1)/STOCK]);}
@@ -753,7 +780,7 @@ export function init(canvas,welt,opts={}){
  function kamin(x,z,y){S.quader(x-0.45,y,z-0.3,x+0.45,y+1.3,z+0.3,'#8A4A35');for(const d of [-0.2,0.2])S.add(V.zyl,mat(x+d,y+1.5,z,0.1,0.4,0.1),'#B5651D');}
 
  /* ===== Schilder (Atlas) ===== */
- const AG=new Atlas(4096,2048);
+ const AG=new Atlas(4096,2048,klein?.5:1);
  const SCH=new Sammler();
  const schildCache={};
  function schild(text,farbe,fg,w,h,icon){const k=text+'|'+farbe+'|'+(fg||'')+'|'+w+'|'+(icon||'');if(schildCache[k])return schildCache[k];
@@ -900,7 +927,7 @@ export function init(canvas,welt,opts={}){
   const rod=(x,y,z,r,h,c,b=stock)=>b.add(V.zyl,mat(x,y,z,r,h,r),c);
   const trim=['#153d39','#63343a','#243949'][variant];
   const title={bakery:'BREAD & PASTRY',bookshop:'BOOKS',flowers:'BLOOMS',cafe:'COFFEE',pizza:'PIZZA',supermarket:'FRESH',chemist:'HEALTH',toys:'TOYS',sports:'SPORT'}[kind]||'';
-  const backdrop=leinwand(ultra?768:384,ultra?512:256,(g,w)=>{
+  const backdrop=leinwand(ultra&&!spar?768:384,ultra&&!spar?512:256,(g,w)=>{
    g.scale(w/768,w/768);
    g.fillStyle=trim;g.fillRect(0,0,768,512);
    for(let j=0;j<4;j++){
@@ -923,7 +950,7 @@ export function init(canvas,welt,opts={}){
     halo.addColorStop(0,'#ffd68a99');halo.addColorStop(1,'#ffb76200');g.fillStyle=halo;g.fillRect(0,0,768,512);
    }
   });
-  const back=new THREE.Mesh(new THREE.PlaneGeometry(4,2.95),surface({map:backdrop,emissiveMap:backdrop,emissive:'#dbb98b'},.8));
+  const back=new THREE.Mesh(new THREE.PlaneGeometry(4,2.95),spar?new THREE.MeshStandardMaterial({map:backdrop,emissiveMap:backdrop,emissive:'#dbb98b',roughness:.8,...maps(null),normalScale:new THREE.Vector2(0,0)}):surface({map:backdrop,emissiveMap:backdrop,emissive:'#dbb98b'},.8));
   back.position.set(0,1.625,-1.89);room.add(back);
   for(const s of [-1,1]){
    box(1.984*s,1.55,-.94,.035,3.1,1.9,trim,shell);
@@ -1679,7 +1706,7 @@ export function init(canvas,welt,opts={}){
  const festivalTime={value:0};
  const tribuenen=[];
  function fanZone(gate,seed,nah=true){
-  const fans=new Sammler(),lights=new Sammler(),joints=[];
+  const fans=new Sammler(),lights=new Sammler(),joints=new Liste();
   const rng=L.zufall(seed),ink='#13223b';
   const skin=['#ffc197','#9f5b39','#e89d6b','#764535','#f4c199'];
   const shirts=['#ff5052','#54e7d0','#118cff','#ffbe3d','#fff3df','#db5091'];
@@ -1702,7 +1729,7 @@ export function init(canvas,welt,opts={}){
      /* dieselben Figuren wie auf dem Gehweg, Arme hoch; die Arme schwingt der Shader */
      const stil=Math.floor(rng()*8),pivot=1.384,root=mat(x,KANTE,z,scale,scale,scale,0,-sign*Math.PI/2);
      const j={pelvis:0,body:1,head:2,eyes:3,limbs:[-1,1].map((s,k)=>({s,hip:4+k*6,knee:5+k*6,foot:6+k*6,shoulder:7+k*6,elbow:8+k*6,hand:9+k*6}))};
-     const N=M.figur(stil,{haut:tone,haar:['#3d2924','#c77d37','#1c1716','#7b4a2e'][Math.floor(rng()*4)],hemd:top,hose:['#283044','#3c4a63','#5a4a3e','#2c3b34'][i%4]},j,{fein:nah?(ultra?.4:.2):.06,sitzt:true});
+     const N=M.figur(stil,{haut:tone,haar:['#3d2924','#c77d37','#1c1716','#7b4a2e'][Math.floor(rng()*4)],hemd:top,hose:['#283044','#3c4a63','#5a4a3e','#2c3b34'][i%4]},j,{fein:nah?(ultra&&!klein?.4:.2):.06,sitzt:true});
      fans.netz(N,root,(p,n,k)=>{/* Arm um die Schulter nach oben, Ellbogen leicht gebeugt */
       const sh=N.si[k*4],eb=N.si[k*4+1],t=N.sw[k*4+1];let arm=0,el=0,q=0;
       for(const [kn,g] of [[sh,1-t],[eb,t]])for(const l of j.limbs)if(kn>=l.shoulder&&kn<=l.hand){arm+=g;q=l.s;if(kn>=l.elbow)el+=g;}
@@ -1741,7 +1768,7 @@ export function init(canvas,welt,opts={}){
     }`);
   };
   const crowd=fans.mesh(crowdMat);
-  crowd.geometry.setAttribute('joint',new THREE.Float32BufferAttribute(joints,3));
+  crowd.geometry.setAttribute('joint',new THREE.BufferAttribute(joints.fest(),3));
   if(nah){gate.add(lights.mesh(new THREE.MeshBasicMaterial({vertexColors:true})));tribuenen.push({gate,nah:crowd,fern:fanZone(gate,seed,false)});}
   crowd.visible=nah;gate.add(crowd);return crowd;
  }
@@ -1793,7 +1820,7 @@ export function init(canvas,welt,opts={}){
  };
  crown.castShadow=schoen;scene.add(crown);
  /* ===== Baeume aufstellen: je Art und Form ein Stamm- und ein Laubnetz ===== */
- {const bild=new THREE.CanvasTexture(M.blattBild(ultra?1024:512));bild.colorSpace=THREE.SRGBColorSpace;bild.anisotropy=8;
+ {const bild=new THREE.CanvasTexture(M.blattBild(ultra&&!klein?1024:512));bild.colorSpace=THREE.SRGBColorSpace;bild.anisotropy=8;
   const laubMat=lam({map:bild,vertexColors:true,alphaTest:.4,side:THREE.DoubleSide,emissive:night?0x0a1020:abend?0x1a0d10:0x0c1204}),holzMat=lam({vertexColors:true});
   laubMat.onBeforeCompile=shader=>{
    shader.uniforms.wind=waterClock;
@@ -1989,7 +2016,7 @@ export function init(canvas,welt,opts={}){
    lichtMat=surface({vertexColors:true,emissive:abend?0x2a2320:0x14110f},.23);
   const wer=['kompakt','limousine','gelaende','kombi','transporter','kompakt','taxi','limousine'],gruppen=new Map();
   welt.autos.forEach((a,i)=>{const typ=wer[i%wer.length];if(!gruppen.has(typ))gruppen.set(typ,[]);gruppen.get(typ).push(a);});
-  for(const [typ,alle] of gruppen){const g=M.auto(typ,ultra?1:schoen?.6:.4);
+  for(const [typ,alle] of gruppen){const g=M.auto(typ,ultra&&!klein?1:schoen?.6:.4);
    for(const [k,m] of [['lack',lackMat],['teile',teilMat],['glas',glasMat],['licht',lichtMat]])for(const a0 of alle){const l=[a0];
     const o=new THREE.InstancedMesh(g[k],m,l.length);
     /* geparkt in Fahrtrichtung (Linksverkehr) */
@@ -2562,7 +2589,7 @@ export function init(canvas,welt,opts={}){
   }
   let geo=cache;
   if(!geo){
-   geo=M.figur(style,o,{pelvis,body,head,eyes,limbs},{fein:ultra?.9:schoen?.51:.15,sitzt:seated,schirm:!seated&&night&&style===3}).geometrie(true);
+   geo=M.figur(style,o,{pelvis,body,head,eyes,limbs},{fein:ultra&&!klein?.9:schoen?.51:.15,sitzt:seated,schirm:!seated&&night&&style===3}).geometrie(true);
    cast.set(key,geo);
   }
   let fern=cast.get(key+'-fern');
@@ -2934,7 +2961,7 @@ export function init(canvas,welt,opts={}){
    const k=Math.floor((P[a*3]+P[b*3]+P[c*3])/240)*100+Math.floor((P[a*3+2]+P[b*3+2]+P[c*3+2])/240);
    let f=felder.get(k);if(!f)felder.set(k,f=[]);f.push(a,b,c);}
   for(const f of felder.values()){
-   const t=new THREE.BufferGeometry();for(const k in g.attributes)t.setAttribute(k,g.attributes[k]);t.setIndex(f);
+   const t=new THREE.BufferGeometry();for(const k in g.attributes)t.setAttribute(k,g.attributes[k]);t.setIndex(new THREE.BufferAttribute(new Uint32Array(f),1));
    const box=new THREE.Box3();for(const i of f)box.expandByPoint(_v.set(P[i*3],P[i*3+1],P[i*3+2]));t.boundingBox=box;t.boundingSphere=box.getBoundingSphere(new THREE.Sphere());
    const m=new THREE.Mesh(t,o.material);m.castShadow=o.castShadow;m.receiveShadow=o.receiveShadow;m.renderOrder=o.renderOrder;m.matrixAutoUpdate=false;m.layers.mask=o.layers.mask;if(box.min.x<-8)m.layers.enable(1);scene.add(m);}
   scene.remove(o);
@@ -2965,9 +2992,10 @@ export function init(canvas,welt,opts={}){
  function vorwaermen(){
   if(warm)return;warm=true;
   for(let i=0;i<48;i++)staub(0,-40,0);
-  const alt=[];
+  loslassen();
+  const alt=[],bilder=new Set();
   scene.traverse(o=>{alt.push([o,o.visible,o.frustumCulled]);o.visible=true;o.frustumCulled=false;
-   for(const m of Array.isArray(o.material)?o.material:o.material?[o.material]:[])for(const k in m)if(m[k]?.isTexture&&!m[k].isRenderTargetTexture)try{renderer.initTexture(m[k]);}catch(e){}});
+   for(const m of Array.isArray(o.material)?o.material:o.material?[o.material]:[])for(const k in m)if(m[k]?.isTexture&&!m[k].isRenderTargetTexture)try{renderer.initTexture(m[k]);bilder.add(m[k]);}catch(e){}});
   const ziel=new THREE.WebGLRenderTarget(8,8,{type:finish?THREE.HalfFloatType:THREE.UnsignedByteType});
   try{
    scene.matrixWorldAutoUpdate=true;
@@ -2976,6 +3004,18 @@ export function init(canvas,welt,opts={}){
    if(mirror){const p=pavement.visible;pavement.visible=false;renderer.clippingPlanes=clip;renderer.setRenderTarget(ziel);renderer.render(scene,camera);renderer.clippingPlanes=[];pavement.visible=p;}
   }finally{renderer.setRenderTarget(null);renderer.clippingPlanes=[];ziel.dispose();for(const [o,v,f] of alt){o.visible=v;o.frustumCulled=f;}rauch.forEach(r=>r.visible=false);
    if(schoen)renderer.shadowMap.needsUpdate=true;}
+  /* Die Grafikkarte hat jetzt alles: Leinwaende und Bilddaten im Hauptspeicher freigeben */
+  for(const t of bilder){const b=t.source.data;if(t===dash||!b)continue;
+   if(b instanceof HTMLCanvasElement)b.width=b.height=0;else if(b.data&&t.isDataTexture)t.source.data={width:b.width,height:b.height,data:null};}
+ }
+ /* Netze: sobald die Grafikkarte ihre Kopie hat, das Original loslassen. Vorlagen (V) und
+    laufend geaenderte Netze bleiben. Die Huellkugel muss vorher feststehen. */
+ function loslassen(){
+  const behalten=new Set([...Object.values(V),spGeo,ptGeo,guideGeo]),leeren=function(){this.array=new this.array.constructor(0);},
+   geo=g=>{if(!g||behalten.has(g))return;behalten.add(g);if(!g.boundingSphere)g.computeBoundingSphere();
+    for(const a of [g.index,...Object.values(g.attributes)])if(a&&a.isBufferAttribute&&!a.isInstancedBufferAttribute&&a.version===0)a.onUpload(leeren);};
+  scene.traverse(o=>{if(o.isMesh||o.isPoints||o.isLine){geo(o.geometry);if(o.isInstancedMesh&&!o.boundingSphere)o.computeBoundingSphere();}});
+  for(const g of cast.values())geo(g);
  }
  function weg(){
   for(const g of cast.values())g.dispose();for(const z of tribuenen){z.nah.geometry.dispose();z.fern.geometry.dispose();}
@@ -2994,7 +3034,7 @@ export function init(canvas,welt,opts={}){
   for(const resource of resources)resource.dispose();
   renderer.dispose();
  }
- return {strahlen:!!finish,vorwaermen,proben:()=>({leute:people.filter(p=>!p.seated&&p.id<16).map(p=>[p.g.position.x,p.g.position.z,p.g.rotation.y,p.style]),baeume}),frame,resize,strecke,renderer,weg,partikel,atlas:{genutzt:AG.y+AG.zeile,hoehe:AG.c.height}};
+ return {strahlen:!!finish,vorwaermen,proben:()=>({leute:people.filter(p=>!p.seated&&p.id<16).map(p=>[p.g.position.x,p.g.position.z,p.g.rotation.y,p.style]),baeume}),frame,resize,strecke,renderer,weg,partikel,atlas:{genutzt:AG.y+AG.zeile,hoehe:AG.h}};
 }
 window.StadtRender={init};
 window.dispatchEvent(new Event('stadtrender'));
