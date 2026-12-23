@@ -1,7 +1,7 @@
 /* =========================================================================
    FREE KICK TOUR – Figuren
    Eigene Figuren fuer das Fussballspiel, unabhaengig von ../figuren.js:
-     Spieler.schuetze(ctx,x,y,k,wer,o)  Leo, Mia oder Flash der Fuchs, von hinten
+     Spieler.schuetze(ctx,x,y,k,wer,o)  Jaro, Amara oder Flash der Fuchs, von hinten
          o: {pose:'stand'|'anlauf'|'schuss'|'jubel'|'traurig', p (0..1), t (Zeit)}
      Spieler.torwart(ctx,x,y,k,o)       von vorn
          o: {pose:'bereit'|'hecht'|'jubel'|'liegt', dir (-1|1), p (0..1), t, blick, farbe}
@@ -25,15 +25,15 @@ function glied(ctx,x1,y1,x2,y2,knick,w,c1,c2){
 
 /* ------------------------------------------------------------ Schuetzen */
 const KADER={
-  leo:  {name:'LEO',  nr:'9', trikot:'#E63946',dunkel:'#B4232F',schrift:'#FFFFFF',hose:'#F4F1EA',stutzen:'#E63946',haut:'#EDB98F',haar:'#4A2E1F'},
-  mia:  {name:'MIA',  nr:'10',trikot:'#12B5A5',dunkel:'#0B8478',schrift:'#0E2A47',hose:'#0E2A47',stutzen:'#12B5A5',haut:'#B87A52',haar:'#1C1414'},
-  messi:{name:'MESSI',nr:'10',trikot:'#75AADB',dunkel:'#4F86BC',schrift:'#14213D',hose:'#1A1F2B',stutzen:'#F4F1EA',haut:'#E6B08A',haar:'#5A3A22',streifen:'#FFFFFF'},
-  ronaldo:{name:'RONALDO',nr:'7',trikot:'#C8102E',dunkel:'#8E0B21',schrift:'#F2C94C',hose:'#0B6E3A',stutzen:'#C8102E',haut:'#D9A27A',haar:'#1C1414',saum:'#0B6E3A'},
-  popp: {name:'POPP', nr:'11',trikot:'#F7F7F5',dunkel:'#D5D9DE',schrift:'#14161C',hose:'#F4F1EA',stutzen:'#F4F1EA',haut:'#F0C4A0',haar:'#D9B26A',flammen:true,binde:true},
+  jaro:  {name:'JARO',  nr:'9', trikot:'#E63946',dunkel:'#B4232F',schrift:'#FFFFFF',hose:'#F4F1EA',stutzen:'#E63946',haut:'#EDB98F',haar:'#4A2E1F'},
+  amara:  {name:'AMARA',  nr:'10',trikot:'#12B5A5',dunkel:'#0B8478',schrift:'#0E2A47',hose:'#0E2A47',stutzen:'#12B5A5',haut:'#B87A52',haar:'#1C1414'},
+  rafa:{name:'RAFA',nr:'10',trikot:'#75AADB',dunkel:'#4F86BC',schrift:'#14213D',hose:'#1A1F2B',stutzen:'#F4F1EA',haut:'#E6B08A',haar:'#5A3A22',streifen:'#FFFFFF'},
+  davi:{name:'DAVI',nr:'7',trikot:'#C8102E',dunkel:'#8E0B21',schrift:'#F2C94C',hose:'#0B6E3A',stutzen:'#C8102E',haut:'#D9A27A',haar:'#1C1414',saum:'#0B6E3A'},
+  freya: {name:'FREYA', nr:'11',trikot:'#F7F7F5',dunkel:'#D5D9DE',schrift:'#14161C',hose:'#F4F1EA',stutzen:'#F4F1EA',haut:'#F0C4A0',haar:'#D9B26A',flammen:true,binde:true},
   flash:{name:'FLASH',nr:'7', trikot:'#7C4DFF',dunkel:'#5A2FD6',schrift:'#FFD447',hose:'#2A1B5C',stutzen:'#2A1B5C',haut:'#F08A3C',haar:'#F08A3C',fuchs:true}
 };
 function schuetze(ctx,X,Y,k,wer,o){
-  o=o||{};const K=KADER[wer]||KADER.leo,t=o.t||0,p=o.p||0,pose=o.pose||'stand';
+  o=o||{};const K=KADER[wer]||KADER.jaro,t=o.t||0,p=o.p||0,pose=o.pose||'stand';
   ctx.save();ctx.translate(X,Y);ctx.scale(k,k);
   /* Grundhaltung */
   let hop=0,lean=0,fL=[-11,-3],fR=[11,-3],hL=[-30,-62],hR=[30,-62],ellL=6,ellR=-6,kneeL=3,kneeR=-3,kopf=0;
@@ -127,22 +127,22 @@ function schuetze(ctx,X,Y,k,wer,o){
     ctx.fillStyle=K.haut;ctx.beginPath();ctx.ellipse(-13,-1,3,4.5,0,0,TAU);ctx.ellipse(13,-1,3,4.5,0,0,TAU);ctx.fill();
     ctx.beginPath();ctx.arc(0,-2,12.5,0,TAU);ctx.fill();
     ctx.fillStyle=K.haar;
-    if(wer==='ronaldo'){
+    if(wer==='davi'){
       /* kurz, an den Seiten noch kuerzer, oben etwas voller */
       ctx.beginPath();ctx.arc(0,-3.5,13,Math.PI*0.95,Math.PI*2.05);ctx.lineTo(11.5,1);ctx.quadraticCurveTo(0,4,-11.5,1);ctx.closePath();ctx.fill();
       ctx.beginPath();ctx.ellipse(0,-13,11,5,0,Math.PI,0);ctx.fill();
       ctx.strokeStyle='rgba(255,255,255,.12)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(-3,-17);ctx.quadraticCurveTo(-1,-8,-2,0);ctx.stroke();
-    }else if(wer==='popp'){
+    }else if(wer==='freya'){
       /* blondes Haar, straff nach hinten, Dutt mit Haargummi */
       ctx.beginPath();ctx.arc(0,-3,13,Math.PI*0.9,Math.PI*2.1);ctx.lineTo(11,4);ctx.quadraticCurveTo(0,8,-11,4);ctx.closePath();ctx.fill();
       ctx.strokeStyle='rgba(120,85,30,.35)';ctx.lineWidth=1;for(const sx of [-8,-3,3,8]){ctx.beginPath();ctx.moveTo(sx,4);ctx.quadraticCurveTo(sx*0.5,-6,0,-11);ctx.stroke();}
       ctx.fillStyle=K.haar;ctx.beginPath();ctx.arc(0,-13,5.6,0,TAU);ctx.fill();
       ctx.fillStyle='#1A1A1A';ctx.fillRect(-3.5,-9.6,7,2);
-    }else if(wer==='messi'){
+    }else if(wer==='rafa'){
       /* glattes Haar, im Nacken etwas laenger */
       ctx.beginPath();ctx.arc(0,-3,13.2,Math.PI*0.88,Math.PI*2.12);ctx.lineTo(12.5,6);ctx.quadraticCurveTo(0,11,-12.5,6);ctx.closePath();ctx.fill();
       ctx.strokeStyle='rgba(255,255,255,.1)';ctx.lineWidth=1;for(const sx of [-6,0,6]){ctx.beginPath();ctx.moveTo(sx,-14);ctx.quadraticCurveTo(sx*1.3,-4,sx*1.1,6);ctx.stroke();}
-    }else if(wer==='mia'){
+    }else if(wer==='amara'){
       ctx.beginPath();ctx.arc(0,-3,13,Math.PI*0.92,Math.PI*2.08);ctx.lineTo(12,4);ctx.quadraticCurveTo(0,8,-12,4);ctx.closePath();ctx.fill();
       /* Pferdeschwanz schwingt mit */
       const sw=Math.sin(t*5)*5+(pose==='anlauf'?Math.sin(p*TAU*2)*6:0)+(pose==='jubel'?Math.sin(t*14)*7:0);

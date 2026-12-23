@@ -1,63 +1,66 @@
-/* Free Kick Tour – Musik: Noten lesbar und im Takt, Musik startet mit der
-   Tour, zieht mit der Serie an, daempft bei falschen Woertern, pfeift am
-   Ende ab, haelt in der Pause an und laesst sich abschalten (gespeichert).
-   Jedes Ereignis hat sein eigenes Geraeusch. Statt echtem Klang ein
-   nachgebautes Web Audio, das mitzaehlt. */
+/* Free Kick Tour · Musik, Audio-Lebenszyklus und Effekte. */
 const {JSDOM,VirtualConsole}=require('jsdom'),fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const root=path.join(__dirname,'..'),dir=path.join(root,'year6/kick');let checks=0;const ok=(v,m)=>{assert.ok(v,m);checks++;};
 function fakeAudio(w,log){
- const param=v=>({value:v,setValueAtTime(x){this.value=x;},linearRampToValueAtTime(x){this.value=x;},exponentialRampToValueAtTime(x){this.value=x;},setTargetAtTime(x){this.value=x;},cancelScheduledValues(){}});
+ const param=v=>({value:v,setValueAtTime(x){this.value=x;},linearRampToValueAtTime(x){this.value=x;},exponentialRampToValueAtTime(x){this.low=Math.min(this.value,x);this.value=x;},setTargetAtTime(x){this.value=x;},cancelScheduledValues(){}});
  const node=extra=>Object.assign({connect(){},disconnect(){}},extra);
+ w.fetch=async url=>{
+  log.loads++;log.url=url;
+  return {ok:!log.fail,arrayBuffer:async()=>new ArrayBuffer(16)};
+ };
  w.AudioContext=class{
+  async decodeAudioData(){return {duration:96,sampleRate:8000,numberOfChannels:1,length:128,getChannelData:()=>new Float32Array(128)};}
   constructor(){this.currentTime=0;this.sampleRate=8000;this.state='running';this.destination=node();log.contexts++;log.ctx=this;}
   createGain(){return node({gain:param(1)});}
   createBiquadFilter(){const f=node({type:'',frequency:param(350),Q:param(1)});log.filters.push(f);return f;}
   createOscillator(){return node({type:'',frequency:param(440),start(t){log.notes.push({t,type:this.type,f:this.frequency.value});},stop(){}});}
   createBuffer(c,n){return{getChannelData:()=>new Float32Array(n)};}
-  createBufferSource(){return node({buffer:null,start(t){log.noise.push(t);},stop(){}});}
+  createBufferSource(){return node({buffer:null,playbackRate:param(1),start(t,offset){
+   if(this.buffer.duration===96){log.music.push(this);this.offset=offset;}else log.noise.push(t);
+  },stop(){this.stopped=true;}});}
   resume(){this.state='running';log.resume++;}suspend(){this.state='suspended';log.suspend++;}
  };
 }
 function setup(stored,ohneAudio){
- const log={contexts:0,notes:[],noise:[],filters:[],resume:0,suspend:0};
+ const log={loads:0,music:[],contexts:0,notes:[],noise:[],filters:[],resume:0,suspend:0};
  const dom=new JSDOM(fs.readFileSync(path.join(dir,'index.html'),'utf8'),{runScripts:'outside-only',url:'https://example.org/year6/kick/',virtualConsole:new VirtualConsole()});
  const w=dom.window;if(!ohneAudio)fakeAudio(w,log);
  if(stored)w.localStorage.setItem('vt6:kick:musik',stored);
- let timers=[];w.setInterval=(f)=>{timers.push(f);return timers.length;};w.clearInterval=(i)=>{timers[i-1]=null;};
  w.eval(fs.readFileSync(path.join(root,'year6/games/data.js'),'utf8'));
  for(const f of ['spieler.js','musik.js','game.js'])w.eval(fs.readFileSync(path.join(dir,f),'utf8'));
- return {dom,w,d:w.document,log,timers,M:w.KickMusik,S:w.KickGame};
+ return {dom,w,d:w.document,log,M:w.KickMusik,S:w.KickGame};
 }
 
-/* Noten */
+(async()=>{
+const tick=()=>new Promise(resolve=>setImmediate(resolve));
 {
- const {M}=setup();
- ok(M._song.length===4&&M._bars.length===32,'Lied: A B A B, 32 Takte');
- for(const part of M._song)for(const bar of part.melody){
-  const t=bar.split(' ');ok(t.length===8,'acht Achtel je Takt: '+bar);
-  ok(t.every(x=>x==='_'||x==='-'||M._midi(x)!==null),'nur gueltige Noten: '+bar);
- }
- for(const b of M._bars)for(const n of b.melody)ok(n.step+n.len<=16&&n.n>=55&&n.n<=90,'Note im Takt und in Singlage');
- ok(M._midi('F#5')===78&&M._midi('A4')===69,'Notennamen mit Kreuz richtig');
+ const {M,log}=setup();
+ log.fail=true;await M.start();
+ ok(!M.laeuft&&log.loads===1,'Fehlender Soundtrack blockiert das Spiel nicht');
+ log.fail=false;
+ const first=M.start();M.stop();await Promise.all([first,M.start(),M.start()]);
+ ok(log.music.length===1&&log.loads===2,'Kein Doppelstart oder verspäteter Start');
+ M.stop();await M.start();
+ ok(log.loads===2&&log.music[1].offset===20,'Neue Tour nutzt den Puffer und einen anderen Einstieg');
+ M.stop();
 }
-
 /* Ablauf mit nachgebautem Web Audio */
 {
- const {d,w,log,timers,M,S}=setup();
+ const {d,w,log,M,S}=setup();
  ok(M.verfuegbar&&M.an,'Musik verfuegbar und standardmaessig an');
  ok(!d.getElementById('musik').hidden&&d.getElementById('musikMenu').textContent.includes('an'),'Schalter sichtbar');
  ok(!M.laeuft,'im Menue keine Musik');
  d.querySelector('[data-part="y6u2-parta"]').click();
- ok(M.laeuft&&log.notes.length>0,'Musik startet mit der Tour');
- const play=sec=>{const n0=log.notes.length,z0=log.noise.length;for(let t=0;t<sec;t+=0.025){log.ctx.currentTime+=0.025;for(const f of timers)if(f)f();}return{notes:log.notes.length-n0,noise:log.noise.length-z0};};
- const ruhig=play(4);
- ok(ruhig.notes>40&&ruhig.noise>20,'Gesang, Bass und Trommeln laufen ('+ruhig.notes+' Toene)');
- S.G.streak=10;S.update(0.02);play(3);
- const schnell=play(4);
- ok(schnell.notes>ruhig.notes,'lange Serie, schnellere Musik ('+ruhig.notes+' → '+schnell.notes+')');
+ await tick();
+ ok(M.laeuft&&log.music.length===1&&log.music[0].loop,'Tour startet genau eine Musikschleife');
+ ok(log.url==='audio/floodlight-fever.mp3'&&fs.statSync(path.join(dir,log.url)).size>100000,'Musikdatei vorhanden');
+ S.G.streak=10;S.update(.02);
+ ok(log.music[0].playbackRate.value===1.03,'Musik zieht bei langer Serie leicht an');
+ S.G.streak=0;S.update(.02);
+ ok(log.music[0].playbackRate.value===1,'Normales Tempo nach der Serie');
  S.pause(true);ok(log.suspend===1,'Pause haelt die Musik an');S.pause(false);ok(log.resume>=1,'weiter mit Musik');
  d.getElementById('musik').click();
- ok(!M.an&&!M.laeuft&&w.localStorage.getItem('vt6:kick:musik')==='aus','Musik aus und gespeichert');
+ ok(log.music[0].stopped&&!M.an&&!M.laeuft&&w.localStorage.getItem('vt6:kick:musik')==='aus','Musik aus und gespeichert');
  ok(d.getElementById('musik').classList.contains('aus')&&d.getElementById('musik').getAttribute('aria-pressed')==='false','Schalter zeigt aus');
  d.getElementById('musik').click();ok(M.an&&M.laeuft,'wieder an, laeuft sofort weiter');
  d.getElementById('quit').click();ok(!M.laeuft,'Spiel beenden stoppt die Musik');
@@ -69,13 +72,13 @@ function setup(stored,ohneAudio){
  d.querySelector('[data-part="y6u2-parta"]').click();
  ok(!M.laeuft&&!log.notes.some(n=>n.type==='sawtooth'||n.type==='triangle'),'keine Musik, nur der Anpfiff');
 }
-/* Fanfare nach der Tour, Abpfiff beim Aus, Daempfer beim Fehler */
+/* Jubel nach der Tour, Abpfiff beim Aus, Daempfer beim Fehler */
 {
  const {log,M,S}=setup();
  S.start('y6u2-parta');const n0=log.notes.length;
- M.ziel();ok(!M.laeuft&&log.notes.length>n0+5,'Schlusspfiff und Fanfare');
+ await tick();M.ziel();ok(!M.laeuft&&log.music[0].stopped&&log.notes.length>n0+6,'Schlusspfiff und Jubel');
  S.start('y6u2-parta');const n1=log.notes.length;
- M.fehler();ok(log.filters.some(f=>f.frequency.value<18000),'falsches Wort daempft die Musik');
+ M.fehler();ok(log.filters[0].frequency.low===1300,'falsches Wort daempft die Musik');
  M.abpfiff();ok(!M.laeuft&&log.notes.length>n1+4,'Abpfiff beim Aus');
 }
 /* Geraeusche: jedes klingt anders, auch bei Musik aus; der App-Schalter
@@ -107,3 +110,5 @@ function setup(stored,ohneAudio){
  ok(w.KickGame.G.mode==='intro','Spiel laeuft trotzdem');
 }
 console.log(checks+' Musik checks passed');
+
+})().catch(err=>{console.error(err);process.exitCode=1;});

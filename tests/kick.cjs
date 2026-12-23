@@ -25,24 +25,28 @@ const fire=inp=>{const R=S.shoot(inp);last=R;until(()=>G.mode==='result');const 
 
 ok(d.querySelectorAll('#levels [data-part]').length===TEILE.length+1&&d.querySelector('[data-unit="y6u2"]').getAttribute('aria-pressed')==='true','Auswahl: Unit 2 voreingestellt, Abschnitte und die ganze Unit');
 ok(d.querySelectorAll('#players [data-player]').length===6,'sechs Spieler zur Wahl');
-{const r=d.querySelector('[data-player="ronaldo"]');
- ok(!r.disabled&&/Ronaldo \(CR7\)/.test(r.textContent)&&/Nr\. 7/.test(r.textContent),'Ronaldo (CR7) mit Nr. 7 sofort waehlbar');
- r.click();ok(S.player()==='ronaldo'&&JSON.parse(w.localStorage.getItem('vt6:kick:v1')).player==='ronaldo','Ronaldo gewaehlt und gespeichert');
- ok(w.Spieler.KADER.ronaldo.name==='RONALDO'&&w.Spieler.KADER.ronaldo.nr==='7'&&w.Spieler.KADER.ronaldo.trikot==='#C8102E','Trikot: RONALDO, 7, Portugal-Rot');}
-{const pp=d.querySelector('[data-player="popp"]');
- ok(!pp.disabled&&/Popp/.test(pp.textContent)&&/Nr\. 11/.test(pp.textContent),'Popp mit Nr. 11 sofort waehlbar');
- pp.click();ok(S.player()==='popp'&&JSON.parse(w.localStorage.getItem('vt6:kick:v1')).player==='popp','Popp gewaehlt und gespeichert');
- ok(w.Spieler.KADER.popp.name==='POPP'&&w.Spieler.KADER.popp.nr==='11'&&w.Spieler.KADER.popp.flammen&&w.Spieler.KADER.popp.binde,'Trikot: POPP, 11, Schulterflammen, Kapitaensbinde');}
-{const m=d.querySelector('[data-player="messi"]');
- ok(!m.disabled&&/Messi/.test(m.textContent)&&!/GOAT/.test(m.textContent)&&/Nr\. 10/.test(m.textContent),'Messi mit Nr. 10 sofort waehlbar');
- m.click();ok(S.player()==='messi'&&JSON.parse(w.localStorage.getItem('vt6:kick:v1')).player==='messi','Messi gewaehlt und gespeichert');
- ok(w.Spieler.KADER.messi.name==='MESSI'&&w.Spieler.KADER.messi.nr==='10'&&w.Spieler.KADER.messi.streifen,'Trikot: MESSI, 10, gestreift');
- d.querySelector('[data-player="leo"]').click();}
-ok(d.querySelector('[data-player="flash"]').disabled&&S.player()==='leo','Flash anfangs gesperrt, Leo voreingestellt');
+for(const [id,k] of Object.entries(w.Spieler.KADER)){
+ const btn=d.querySelector('[data-player="'+id+'"]');
+ ok(btn.textContent.toUpperCase().startsWith(k.name),'Name in der Auswahl entspricht dem Rückendruck');
+}
+{const r=d.querySelector('[data-player="davi"]');
+ ok(!r.disabled&&/Davi/.test(r.textContent)&&/Nr\. 7/.test(r.textContent),'Davi mit Nr. 7 sofort waehlbar');
+ r.click();ok(S.player()==='davi'&&JSON.parse(w.localStorage.getItem('vt6:kick:v1')).player==='davi','Davi gewaehlt und gespeichert');
+ ok(w.Spieler.KADER.davi.name==='DAVI'&&w.Spieler.KADER.davi.nr==='7'&&w.Spieler.KADER.davi.trikot==='#C8102E','Trikot: DAVI, 7, Portugal-Rot');}
+{const pp=d.querySelector('[data-player="freya"]');
+ ok(!pp.disabled&&/Freya/.test(pp.textContent)&&/Nr\. 11/.test(pp.textContent),'Freya mit Nr. 11 sofort waehlbar');
+ pp.click();ok(S.player()==='freya'&&JSON.parse(w.localStorage.getItem('vt6:kick:v1')).player==='freya','Freya gewaehlt und gespeichert');
+ ok(w.Spieler.KADER.freya.name==='FREYA'&&w.Spieler.KADER.freya.nr==='11'&&w.Spieler.KADER.freya.flammen&&w.Spieler.KADER.freya.binde,'Trikot: FREYA, 11, Schulterflammen, Kapitaensbinde');}
+{const m=d.querySelector('[data-player="rafa"]');
+ ok(!m.disabled&&/Rafa/.test(m.textContent)&&!/GOAT/.test(m.textContent)&&/Nr\. 10/.test(m.textContent),'Rafa mit Nr. 10 sofort waehlbar');
+ m.click();ok(S.player()==='rafa'&&JSON.parse(w.localStorage.getItem('vt6:kick:v1')).player==='rafa','Rafa gewaehlt und gespeichert');
+ ok(w.Spieler.KADER.rafa.name==='RAFA'&&w.Spieler.KADER.rafa.nr==='10'&&w.Spieler.KADER.rafa.streifen,'Trikot: RAFA, 10, gestreift');
+ d.querySelector('[data-player="jaro"]').click();}
+ok(d.querySelector('[data-player="flash"]').disabled&&S.player()==='jaro','Flash anfangs gesperrt, Jaro voreingestellt');
 ok(/noch 3× Tour/.test(d.querySelector('[data-player="flash"]').textContent),'Sperre nennt die fehlenden Touren');
-d.querySelector('[data-player="mia"]').click();
-ok(S.player()==='mia'&&JSON.parse(w.localStorage.getItem('vt6:kick:v1')).player==='mia','Mia gewaehlt und gespeichert');
-d.querySelector('[data-player="leo"]').click();ok(S.player()==='leo','zurueck zu Leo');
+d.querySelector('[data-player="amara"]').click();
+ok(S.player()==='amara'&&JSON.parse(w.localStorage.getItem('vt6:kick:v1')).player==='amara','Amara gewaehlt und gespeichert');
+d.querySelector('[data-player="jaro"]').click();ok(S.player()==='jaro','zurueck zu Jaro');
 
 /* Volle Touren ohne Torwart: jeder Schuss sitzt */
 G.noKeeper=true;
@@ -109,9 +113,9 @@ ok(sicher.kind==='gehalten'&&sicher.keeper.reads,'Torwart haelt, wenn er die Eck
 w.Math.random=()=>0.99;G.lean=-0.55;G.kx=-0.55;
 ok(S.plan({tx:3.0,ty:1.9,u:2200,c:0}).keeper.aimX>0,'nicht geahnt: Lehnen zwingt ihn nicht in diese Ecke');
 /* Auch wenn er sich zur Ecke lehnt und sie ahnt: Ein scharfer Schuss nah an
-   den Pfosten ist im Normalmodus nicht zu halten, in jeder Station. */
+   den Pfosten ist in Arcade nicht zu halten, in jeder Station. */
 w.Math.random=()=>0;
-for(const station of [0,1,2])for(const md of ['normal']){
+for(const station of [0,1,2])for(const md of ['arcade']){
  const k0=G.k,m0d=G.modus;G.k=station*S.PER;G.modus=md;G.lean=0.55;G.kx=0.55;
  for(const ty of [0.4,1.9]){const r=S.plan({tx:3.15,ty,u:2300,c:0});
   ok(!r.keeper.saved&&r.keeper.reads,'scharf an den Pfosten schlaegt den Torwart ('+S.ORTE[station].name+', '+md+', '+(ty<1?'unten':'oben')+')');}
@@ -165,6 +169,7 @@ const kurz=S.auswerten([{x:bx,y:by,t:0},{x:bx+20,y:by-60,t:0.08}]);
 ok(Math.abs(kurz.ty-0.6)<1e-6&&kurz.tx>0,'kurzer Wisch: flach in Wischrichtung');
 
 /* Knoepfe und Tastatur */
+G.modus='arcade';
 const chip=d.querySelector('#chips [data-zone="2"]');chip.click();
 ok(G.markerZone===2&&chip.getAttribute('aria-pressed')==='true'&&G.mode==='aim','erster Tipp zielt');
 chip.click();ok(G.mode==='anlauf'&&G.shot.src==='knopf'&&G.shot.u===1250,'zweiter Tipp schiesst');
@@ -178,13 +183,13 @@ S.pause(true);const t0=G.t;S.update(1);ok(G.t===t0,'Pause haelt das Spiel an');S
 
 /* Profi-Modus: eigene Bestwerte, staerker, mehr Punkte */
 d.getElementById('quit').click();
-ok(d.querySelector('[data-modus="normal"]').getAttribute('aria-pressed')==='true','Normal ist voreingestellt');
+ok(d.querySelector('[data-modus="sport"]').getAttribute('aria-pressed')==='true','Sport ist voreingestellt');
 d.querySelector('[data-modus="profi"]').click();
 ok(JSON.parse(w.localStorage.getItem('vt6:kick:v1')).modus==='profi','Profi gewaehlt und gespeichert');
 ok(!/Bestwert/.test(d.querySelector('[data-part="y6u2-intro"]').textContent),'Profi hat eigene Bestwerte');
 d.querySelector('[data-part="y6u2-intro"]').click();toAim();
 ok(G.modus==='profi'&&Math.abs(S.multiplier()-1.5)<1e-9,'Profi gibt anderthalbfache Punkte');
-ok(S.modus().sweet[1]-S.modus().sweet[0]<S.MODI.normal.sweet[1]-S.MODI.normal.sweet[0],'Profi: engeres Wischtempo');
+ok(S.modus().sweet[1]-S.modus().sweet[0]<S.MODI.sport.sweet[1]-S.MODI.sport.sweet[0],'Profi: engeres Kraftfenster');
 
 /* Winkel: Der erste Schuss jeder Station kommt von vorn, danach seitlich -
    je Station hoechstens so schraeg wie erlaubt. Kamera, Wischen und Mauer
@@ -208,7 +213,7 @@ until(()=>G.mode==='over');d.getElementById('toMenu').click();
 /* Torwart-Staerke: frei waehlbar, gespeichert, Punkte gleichen aus */
 d.getElementById('quit').click();
 ok(d.querySelectorAll('#keepers [data-torwart]').length===3&&d.querySelector('[data-torwart="normal"]').getAttribute('aria-pressed')==='true','drei Torwart-Stufen, Normal voreingestellt');
-d.querySelector('[data-modus="normal"]').click();
+d.querySelector('[data-modus="arcade"]').click();
 const halten=tw=>{d.querySelector('[data-torwart="'+tw+'"]').click();
  d.querySelector('[data-part="y6u2-intro"]').click();toAim();G.k=2*S.PER;G.noKeeper=false;
  const r0=w.Math.random;let n=0;w.Math.random=()=>0;
@@ -220,6 +225,64 @@ ok(Math.abs(leicht.m-0.8)<1e-9&&normal.m===1&&Math.abs(stark.m-1.25)<1e-9,'Punkt
 ok(JSON.parse(w.localStorage.getItem('vt6:kick:v1')).torwart==='stark'&&d.querySelector('[data-torwart="stark"]').getAttribute('aria-pressed')==='true','Wahl gespeichert und sichtbar');
 d.querySelector('[data-torwart="normal"]').click();
 
+/* Dieselbe Flugbahn für Vorschau und Schuss, auch nach einer Zielpause. */
+ok(d.querySelectorAll('#pokale .frei').length>=3,'Tour, Hattrick und fehlerfreie Runde werden geehrt');
+d.getElementById('schnell').click();toAim();
+for(const station of [0,1,2]){
+ G.k=S.PER*station;G.station=station;G.bx=[0,-4,8][station];S.layout();
+ for(const seite of [-1,1]){
+  G.wind=seite*S.ort().wind;G.wallSide=seite;
+  G.wallX=G.bx+(seite*1.85-G.bx)*S.WALLZ/S.ort().D;
+  for(let i=0;i<4;i++){
+   const m=S.mitte(i,G.time);
+   for(const u of [80,1400,3800]){
+    const eingabe=S.zielhilfe({tx:m.x,ty:m.y,u,c:0,src:'wisch'});
+    const v=S.flugbahn(eingabe),r=S.plan(eingabe);
+    ok(r.zone===i&&Math.abs(r.fx-m.x)<.001&&Math.abs(r.fy-m.y)<.001,'Normal trifft das gewählte Feld unabhängig vom Tempo');
+    ok(v.blocked===r.blocked&&v.T===r.T&&v.at(.45).x===r.at(.45).x,'Vorschau berücksichtigt Wind, Mauer und Effet');
+   }
+   const klick=S.flugbahn(S.zielhilfe({tx:m.x,ty:m.y,u:1250,c:0,src:'knopf'},true));
+   ok(!klick.blocked&&klick.zone===i,'Tastenziel bleibt bei Wind und Mauer erreichbar');
+  }
+ }
+}
+G.drag=[{x:180,y:470,t:0},{x:120,y:220,t:.21}];
+const vor=S.vorschuss();G.drag.push({x:120,y:220,t:2});
+ok(S.vorschuss().u===vor.u,'Stillhalten ändert das Tempo nicht');
+S.pause(true);ok(!G.drag&&!G.charge&&!S.vorschuss(),'Pause verwirft angefangene Gesten');
+S.showMenu();
+/* Getrennte Wortwahl und Schusstechnik in Sport */
+d.querySelector('[data-modus="sport"]').click();
+S.start('all');toAim();G.noKeeper=true;
+ok(!d.getElementById('technik').hidden&&S.modus().preview===.4&&S.MODI.profi.preview===0,'Sport mit Teilvorschau, Profi ohne');
+const taste=(key,type='keydown')=>d.dispatchEvent(new w.KeyboardEvent(type,{key}));
+S.chip(0);S.chip(0);const x0=G.marker.x;
+taste('ArrowRight');taste('d');
+ok(G.mode==='aim'&&G.markerZone===0&&Math.abs(G.marker.x-x0-.15)<1e-6&&S.vorschuss().c===.2,'Doppeltipp zielt, Pfeil justiert, D setzt Effet');
+taste('s');taste(' ');
+S.pause(true);S.pause(false);taste(' ','keyup');
+ok(G.mode==='aim'&&!G.charge&&!G.drall,'Pause verwirft Ladevorgang');
+G.wind=.45;
+ok(S.flugbahn(S.vorschuss()).fx===G.marker.x+.45&&!G.muster.length,'Vorschau kompensiert keinen Wind und beeinflusst den Torwart nicht');
+G.wind=0;G.right=0;
+taste(' ');for(let n=0;n<23;n++)step();taste(' ','keyup');
+ok(G.mode==='anlauf'&&G.shot.kraft==='gut'&&G.muster.length===1,'Leertaste im Grün abgegeben');
+toAim();G.right=0;
+ok(fire({tx:-2.88,ty:2.03,u:1300,c:0,antwort:0})==='tor'&&last.bonus.some(([name,p])=>name==='Präzision'&&p===60),'Goldring gibt 60 Punkte');
+toAim();G.right=0;
+ok(G.tendenz===-1,'Zwei linke Schüsse bleiben im Gedächtnis');
+w.Math.random=()=>0;
+const sprung=S.plan({tx:2,ty:2,u:1300,antwort:1}).keeper;
+w.Math.random=rand;
+ok(sprung.vorgriff&&!sprung.reads&&sprung.aimX<0,'Seitenwechsel spielt den vorausahnenden Torwart aus');
+const leben=G.hearts;
+ok(fire({tx:-3.24,ty:2,u:1300,antwort:0})==='knapp'&&G.hearts===leben,'Randtreffer kostet kein Herz');
+toAim();G.right=0;G.wind=1.2;
+ok(fire({tx:-.6,ty:2,u:1300,antwort:0})==='knapp'&&last.zone===1&&G.hearts===leben,'Abdrift auf eine andere Tafel ist kein Wortfehler');
+toAim();G.right=0;
+ok(fire({tx:-1.6,ty:2,u:1300,antwort:1})==='falsch'&&G.hearts===leben-1,'Falsche Wortwahl zählt unabhängig von der Landung');
+S.start('all');ok(!G.muster.length&&!G.tendenz,'Neue Tour setzt das Torwartgedächtnis zurück');
+S.showMenu();
 /* Einbindung */
 ok(fs.readFileSync(path.join(root,'year6/games/index.html'),'utf8').includes('href="../kick/"')&&fs.readFileSync(path.join(root,'assets/learning.js'),'utf8').includes('Free Kick Tour mit deinen Vokabeln'),'in der Games-Rubrik von Year 6');
 ok(fs.readFileSync(path.join(root,'build.cjs'),'utf8').includes("'year6/kick'"),'Seite im Build');
