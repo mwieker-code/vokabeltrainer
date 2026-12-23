@@ -182,9 +182,9 @@ main.kick.spielt #stage{height:100%;min-height:0}
 }
 #players button{padding:0 0 10px;overflow:hidden;gap:7px;min-width:0}
 #players .p-bild{display:block;width:100%;height:auto;aspect-ratio:1;border-radius:0;background:#0a1a2e url(squad.webp) 0 0/300% 200% no-repeat}
-#players [data-player=mia] .p-bild{background-position:50% 0}
-#players [data-player=messi] .p-bild{background-position:100% 0}
-#players [data-player=ronaldo] .p-bild{background-position:0 100%}
-#players [data-player=popp] .p-bild{background-position:50% 100%}
+#players [data-player=amara] .p-bild{background-position:50% 0}
+#players [data-player=rafa] .p-bild{background-position:100% 0}
+#players [data-player=davi] .p-bild{background-position:0 100%}
+#players [data-player=freya] .p-bild{background-position:50% 100%}
 #players [data-player=flash] .p-bild{background-position:100% 100%}
 #players button[aria-pressed=true]{border-color:#d5ff51;box-shadow:0 0 0 1px #d5ff51}

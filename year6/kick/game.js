@@ -76,8 +76,14 @@ function tafelAn(x,y,zeit){
   return -1;
 }
 
-let saved={best:{},tours:{},player:'leo',modus:'normal',torwart:'normal',unit:null};
-try{const p=JSON.parse(localStorage.getItem(KEY));if(p&&p.best&&typeof p.best==='object'&&p.tours&&typeof p.tours==='object')saved={best:p.best,tours:p.tours,player:['mia','messi','ronaldo','popp','flash'].includes(p.player)?p.player:'leo',modus:p.modus==='profi'?'profi':'normal',torwart:TORWART[p.torwart]?p.torwart:'normal',unit:typeof p.unit==='string'?p.unit:null};}catch(e){}
+// Ursprüngliche IDs aus bestehenden Spielständen übernehmen.
+const alteNamen=new Map([['leo','jaro'],['mia','amara'],['messi','rafa'],['ronaldo','davi'],['popp','freya']]);
+function spielerId(id){
+  const key=alteNamen.get(id)||id;
+  return typeof key==='string'&&Object.hasOwn(SP.KADER,key)?key:'jaro';
+}
+let saved={best:{},tours:{},player:'jaro',modus:'normal',torwart:'normal',unit:null};
+try{const p=JSON.parse(localStorage.getItem(KEY));if(p&&p.best&&typeof p.best==='object'&&p.tours&&typeof p.tours==='object')saved={best:p.best,tours:p.tours,player:spielerId(p.player),modus:p.modus==='profi'?'profi':'normal',torwart:TORWART[p.torwart]?p.torwart:'normal',unit:typeof p.unit==='string'?p.unit:null};}catch(e){}
 let pokale={};
 try{pokale=JSON.parse(localStorage.getItem(KEY+':pokale'))||{};}catch(e){}
 const auszeichnungen=[
@@ -92,7 +98,7 @@ function trophäen(){
 }
 const totalTours=()=>Object.values(saved.tours).reduce((a,b)=>a+(Number(b)||0),0);
 const unlocked=()=>totalTours()>=UNLOCK;
-const player=()=>['mia','messi','ronaldo','popp'].includes(saved.player)?saved.player:saved.player==='flash'&&unlocked()?'flash':'leo';
+const player=()=>saved.player==='flash'&&!unlocked()?'jaro':saved.player;
 function save(){try{localStorage.setItem(KEY,JSON.stringify(saved));}catch(e){}}
 
 const waehleUnit=id=>{D=UNITS.find(u=>u.id===id)||UNITS.find(u=>u.id===QUELLE.start)||UNITS[0];};
@@ -338,7 +344,11 @@ function showPlayers(){
   const box=$('players');if(!box)return;
   const missing=Math.max(0,UNLOCK-totalTours());
   const knopf=(id,name,frei,info)=>'<button data-player="'+id+'" aria-pressed="'+(player()===id)+'"'+(frei?'':' disabled')+'><span class="p-bild" aria-hidden="true"></span><span>'+name+(info?'<small>'+info+'</small>':'')+'</span></button>';
-  box.innerHTML=knopf('leo','Leo',true,'Nr. 9')+knopf('mia','Mia',true,'Nr. 10')+knopf('messi','Messi',true,'Nr. 10')+knopf('ronaldo','Ronaldo (CR7)',true,'Nr. 7')+knopf('popp','Popp',true,'Nr. 11')+knopf('flash','Flash',unlocked(),unlocked()?'der Fuchs':'noch '+missing+'× Tour');
+  box.innerHTML=Object.entries(SP.KADER).map(([id,k])=>{
+    const name=k.name[0]+k.name.slice(1).toLowerCase();
+    if(k.fuchs)return knopf(id,name,unlocked(),unlocked()?'der Fuchs':'noch '+missing+'× Tour');
+    return knopf(id,name,true,'Nr. '+k.nr);
+  }).join('');
   box.querySelectorAll('[data-player]').forEach(b=>{
     b.onclick=()=>{if(b.disabled)return;saved.player=b.dataset.player;save();showPlayers();};
 
@@ -357,6 +367,7 @@ function showKeepers(){
   box.querySelectorAll('[data-torwart]').forEach(b=>b.onclick=()=>{saved.torwart=b.dataset.torwart;G.torwart=saved.torwart;save();showKeepers();});
 }
 function showMenu(){
+  if(G.paused){G.paused=false;M?.pause(false);}
   G.mode='menu';G.modus=saved.modus;document.querySelector('main.kick')?.classList.remove('spielt');stage.hidden=true;over.hidden=true;menu.hidden=false;G.torwart=saved.torwart;showPlayers();showModes();showKeepers();M?.stop();musikKnopf();
   zeigeUnits();trophäen();
   $('schnell').onclick=()=>start('all');

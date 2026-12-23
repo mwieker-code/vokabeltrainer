@@ -25,24 +25,28 @@ const fire=inp=>{const R=S.shoot(inp);last=R;until(()=>G.mode==='result');const 
 
 ok(d.querySelectorAll('#levels [data-part]').length===TEILE.length+1&&d.querySelector('[data-unit="y6u2"]').getAttribute('aria-pressed')==='true','Auswahl: Unit 2 voreingestellt, Abschnitte und die ganze Unit');
 ok(d.querySelectorAll('#players [data-player]').length===6,'sechs Spieler zur Wahl');
-{const r=d.querySelector('[data-player="ronaldo"]');
- ok(!r.disabled&&/Ronaldo \(CR7\)/.test(r.textContent)&&/Nr\. 7/.test(r.textContent),'Ronaldo (CR7) mit Nr. 7 sofort waehlbar');
- r.click();ok(S.player()==='ronaldo'&&JSON.parse(w.localStorage.getItem('vt6:kick:v1')).player==='ronaldo','Ronaldo gewaehlt und gespeichert');
- ok(w.Spieler.KADER.ronaldo.name==='RONALDO'&&w.Spieler.KADER.ronaldo.nr==='7'&&w.Spieler.KADER.ronaldo.trikot==='#C8102E','Trikot: RONALDO, 7, Portugal-Rot');}
-{const pp=d.querySelector('[data-player="popp"]');
- ok(!pp.disabled&&/Popp/.test(pp.textContent)&&/Nr\. 11/.test(pp.textContent),'Popp mit Nr. 11 sofort waehlbar');
- pp.click();ok(S.player()==='popp'&&JSON.parse(w.localStorage.getItem('vt6:kick:v1')).player==='popp','Popp gewaehlt und gespeichert');
- ok(w.Spieler.KADER.popp.name==='POPP'&&w.Spieler.KADER.popp.nr==='11'&&w.Spieler.KADER.popp.flammen&&w.Spieler.KADER.popp.binde,'Trikot: POPP, 11, Schulterflammen, Kapitaensbinde');}
-{const m=d.querySelector('[data-player="messi"]');
- ok(!m.disabled&&/Messi/.test(m.textContent)&&!/GOAT/.test(m.textContent)&&/Nr\. 10/.test(m.textContent),'Messi mit Nr. 10 sofort waehlbar');
- m.click();ok(S.player()==='messi'&&JSON.parse(w.localStorage.getItem('vt6:kick:v1')).player==='messi','Messi gewaehlt und gespeichert');
- ok(w.Spieler.KADER.messi.name==='MESSI'&&w.Spieler.KADER.messi.nr==='10'&&w.Spieler.KADER.messi.streifen,'Trikot: MESSI, 10, gestreift');
- d.querySelector('[data-player="leo"]').click();}
-ok(d.querySelector('[data-player="flash"]').disabled&&S.player()==='leo','Flash anfangs gesperrt, Leo voreingestellt');
+for(const [id,k] of Object.entries(w.Spieler.KADER)){
+ const btn=d.querySelector('[data-player="'+id+'"]');
+ ok(btn.textContent.toUpperCase().startsWith(k.name),'Name in der Auswahl entspricht dem Rückendruck');
+}
+{const r=d.querySelector('[data-player="davi"]');
+ ok(!r.disabled&&/Davi/.test(r.textContent)&&/Nr\. 7/.test(r.textContent),'Davi mit Nr. 7 sofort waehlbar');
+ r.click();ok(S.player()==='davi'&&JSON.parse(w.localStorage.getItem('vt6:kick:v1')).player==='davi','Davi gewaehlt und gespeichert');
+ ok(w.Spieler.KADER.davi.name==='DAVI'&&w.Spieler.KADER.davi.nr==='7'&&w.Spieler.KADER.davi.trikot==='#C8102E','Trikot: DAVI, 7, Portugal-Rot');}
+{const pp=d.querySelector('[data-player="freya"]');
+ ok(!pp.disabled&&/Freya/.test(pp.textContent)&&/Nr\. 11/.test(pp.textContent),'Freya mit Nr. 11 sofort waehlbar');
+ pp.click();ok(S.player()==='freya'&&JSON.parse(w.localStorage.getItem('vt6:kick:v1')).player==='freya','Freya gewaehlt und gespeichert');
+ ok(w.Spieler.KADER.freya.name==='FREYA'&&w.Spieler.KADER.freya.nr==='11'&&w.Spieler.KADER.freya.flammen&&w.Spieler.KADER.freya.binde,'Trikot: FREYA, 11, Schulterflammen, Kapitaensbinde');}
+{const m=d.querySelector('[data-player="rafa"]');
+ ok(!m.disabled&&/Rafa/.test(m.textContent)&&!/GOAT/.test(m.textContent)&&/Nr\. 10/.test(m.textContent),'Rafa mit Nr. 10 sofort waehlbar');
+ m.click();ok(S.player()==='rafa'&&JSON.parse(w.localStorage.getItem('vt6:kick:v1')).player==='rafa','Rafa gewaehlt und gespeichert');
+ ok(w.Spieler.KADER.rafa.name==='RAFA'&&w.Spieler.KADER.rafa.nr==='10'&&w.Spieler.KADER.rafa.streifen,'Trikot: RAFA, 10, gestreift');
+ d.querySelector('[data-player="jaro"]').click();}
+ok(d.querySelector('[data-player="flash"]').disabled&&S.player()==='jaro','Flash anfangs gesperrt, Jaro voreingestellt');
 ok(/noch 3× Tour/.test(d.querySelector('[data-player="flash"]').textContent),'Sperre nennt die fehlenden Touren');
-d.querySelector('[data-player="mia"]').click();
-ok(S.player()==='mia'&&JSON.parse(w.localStorage.getItem('vt6:kick:v1')).player==='mia','Mia gewaehlt und gespeichert');
-d.querySelector('[data-player="leo"]').click();ok(S.player()==='leo','zurueck zu Leo');
+d.querySelector('[data-player="amara"]').click();
+ok(S.player()==='amara'&&JSON.parse(w.localStorage.getItem('vt6:kick:v1')).player==='amara','Amara gewaehlt und gespeichert');
+d.querySelector('[data-player="jaro"]').click();ok(S.player()==='jaro','zurueck zu Jaro');
 
 /* Volle Touren ohne Torwart: jeder Schuss sitzt */
 G.noKeeper=true;
