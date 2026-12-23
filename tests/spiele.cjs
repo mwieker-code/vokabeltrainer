@@ -41,7 +41,10 @@ for(const f of FAECHER){
   hw2.localStorage.setItem(f.schluessel+':bw:v1',JSON.stringify({best:{all:245},stempel:['pinguin','orca'],reise:{part:'all',unit:u0.id,kap:2,score:245,stats:{},missed:[]}}));
   for(const m of hub.matchAll(/<script(?: src="([^"?]+)[^"]*")?>([\s\S]*?)<\/script>/g))hw2.eval(m[1]?fs.readFileSync(path.resolve(root,f.dir,'games',m[1]),'utf8'):m[2]);
   ok(hub.includes('href="../bw/"')&&hw2.document.querySelector('[data-stand="bw"]').textContent==='2/4 Stempel · Bestwert 245 P · Weiter bei Kapitel 3',f.fach+': Black & White auf der Spieleseite mit eigenem Stand');
-  ok(typeof hw2.BWBild==='function'&&typeof hw2.BWMorph.orcaForm==='function'&&typeof hw2.ZebraFigur.seite==='function',f.fach+': Vorschaubild mit allen Figuren');}
+  const bilder=[...hw2.document.querySelectorAll('.spiel img')];
+  const extra=['year6','year10'].includes(f.dir);
+  ok(bilder.length===(extra?6:4)&&bilder.every(img=>fs.existsSync(path.resolve(root,f.dir,'games',img.getAttribute('src')))),f.fach+': alle Titelbilder vorhanden');
+  if(f.dir==='year10')for(const spiel of ['shop','stadt'])ok(hub.includes('../../year6/'+spiel+'/?year=10'),'Year 10 öffnet '+spiel+' mit eigenem Spielstand');}
  /* Black & White selbst: Unit-Wahl, Woerter aus der gewaehlten Unit, Spielstand im Fach */
  {const w=laden(f.dir,'bw'),d=w.document,B=w.BWGame;
   ok(d.querySelector('header a').getAttribute('href')==='../games/'&&d.title==='Black & White · '+f.fach&&B.QUELLE.fach===f.fach,f.fach+' bw: Titel, Weg zur Spieleseite, Daten des Fachs');

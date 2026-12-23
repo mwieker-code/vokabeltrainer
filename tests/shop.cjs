@@ -23,7 +23,7 @@ const summe=require('node:crypto').createHash('sha256');for(const m of marken)su
 const pruef=summe.digest('hex').slice(0,16);
 ok(stand.marke===marke,'stand.json passt zur Versionsnummer in index.html ('+marke+')');
 ok(stand.pruefsumme===pruef,'Spieldateien geaendert: Versionsnummer in year6/shop/index.html erhoehen und year6/shop/stand.json auf {"marke":"<neu>","pruefsumme":"'+pruef+'"} setzen');
-ok(fs.readFileSync(path.join(root,'year6/games/index.html'),'utf8').includes('../shop/bild.js?v='+fassung),'Titelbild auf der Spieleseite');
+ok(fs.readFileSync(path.join(root,'year6/games/index.html'),'utf8').includes('assets/games/shop.webp'),'Titelbild auf der Spieleseite');
 ok(/data-eigenes-design/.test(html)&&d.querySelector('header a').getAttribute('href')==='../games/','eigenes Design, Weg zur Spieleseite');
 ok(/from '\.\.\/schule\/vendor\/three\.module\.min\.js'/.test(fs.readFileSync(path.join(dir,'render.js'),'utf8')),'three.js aus dem Schul-Spiel');
 /* Das Spiel ist englisch */
@@ -326,7 +326,7 @@ ok(DAT.DURCHSAGEN.length>=5&&DAT.DURCHSAGEN.every(t=>/^[A-Z].*[.!]$/.test(t)),'L
 ok(DAT.WAREN.find(x=>x.id==='milk').form==='milch','Milch als Flasche mit Griff');
 {const w2={};new Function('window',fs.readFileSync(path.join(dir,'musik.js'),'utf8'))(w2);const M=w2.ShopMusik;
  ok(M&&!M.verfuegbar&&M.geraeusche.includes('kasse')&&M.geraeusche.includes('scan'),'Musik-Modul vorhanden, ohne Web Audio still');
- ok(M._bars.length===32&&M._bars.every(b=>b.melody.every(n=>n.n>=60&&n.n<=84)),'Ladenmusik: 32 Takte, Melodie im Vibraphon-Bereich');
+ ok(fs.statSync(path.join(dir,'audio/basket-groove.mp3')).size>100000&&fs.readFileSync(path.join(dir,'musik.js'),'utf8').includes('audio/basket-groove.mp3'),'Basket Groove im Spiel eingebunden');
  M.start('duell');M.sfx('kasse');M.stop();ok(!M.laeuft,'Musik ohne Web Audio wirft keine Fehler');}
 
 /* Ton gesperrt: Hinweis zum Antippen erscheint, nach dem Freischalten verschwindet er */
@@ -460,7 +460,7 @@ for(const seed of [0,5,11]){
 
 /* Spieleseite */
 const hub=fs.readFileSync(path.join(root,'year6/games/index.html'),'utf8');
-ok(hub.includes('href="../shop/"')&&hub.includes('../shop/bild.js?v='+fassung),'Year 6: Kachel auf der Spieleseite');
+ok(hub.includes('href="../shop/"')&&hub.includes('assets/games/shop.webp'),'Year 6: Kachel auf der Spieleseite');
 ok(!fs.readFileSync(path.join(root,'year9/games/index.html'),'utf8').includes('href="../shop/"'),'Year 9 ohne Shopping Trip');
 
 console.log('shop: '+checks+' Pruefungen bestanden');

@@ -6,7 +6,14 @@
 (function(){
 'use strict';
 const L=window.StadtLogik,DAT=window.STADT_DATEN;
-const KEY='vt6:stadt:v1',FARBE=['#E9573F','#1F78B4'],KURVEN={kurz:5,mittel:8,lang:11};
+const jahr10=new URLSearchParams(window.location.search).get('year')==='10';
+if(jahr10){
+ document.title=document.title.replace('Year 6','Year 10');
+ const titel=document.querySelector('header span');
+ titel.textContent=titel.textContent.replace('YEAR 6','YEAR 10');
+ document.querySelector('header a').href='../../year10/games/';
+}
+const KEY=(jahr10?'vt10':'vt6')+':stadt:v1',FARBE=['#E9573F','#1F78B4'],KURVEN={kurz:5,mittel:8,lang:11};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const musik=(f,...a)=>{try{const m=window.StadtMusik;if(m&&m[f])return m[f](...a);}catch(e){}};

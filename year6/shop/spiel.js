@@ -7,7 +7,14 @@
 'use strict';
 const L=window.ShopLogik,DAT=window.SHOP_DATEN;
 let welt=L.bauen(DAT);   // wird bei "Shuffle day" je Spiel neu gebaut
-const KEY='vt6:shop:v1',TEMPO=2.7,DREH=2.0,FOV=70,GREIF=4.6,KASSIERERIN='Amy';
+const jahr10=new URLSearchParams(window.location.search).get('year')==='10';
+if(jahr10){
+ document.title=document.title.replace('Year 6','Year 10');
+ const titel=document.querySelector('header span');
+ titel.textContent=titel.textContent.replace('YEAR 6','YEAR 10');
+ document.querySelector('header a').href='../../year10/games/';
+}
+const KEY=(jahr10?'vt10':'vt6')+':shop:v1',TEMPO=2.7,DREH=2.0,FOV=70,GREIF=4.6,KASSIERERIN='Amy';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const G={modus:null,zustand:'menu',p:{x:welt.START.x,z:welt.START.z,yaw:welt.START.yaw,pitch:0},korb:{},liste:null,auftrag:null,

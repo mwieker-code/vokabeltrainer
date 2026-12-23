@@ -24,7 +24,7 @@ const pruef=summe.digest('hex').slice(0,16);
 ok(stand.marke===marke,'stand.json passt zur Versionsnummer in index.html ('+marke+')');
 ok(stand.pruefsumme===pruef,'Spieldateien geaendert: Versionsnummer in year6/stadt/index.html erhoehen und year6/stadt/stand.json auf {"marke":"<neu>","pruefsumme":"'+pruef+'"} setzen');
 const spiele=fs.readFileSync(path.join(root,'year6/games/index.html'),'utf8');
-ok(spiele.includes('href="../stadt/"')&&spiele.includes('../stadt/bild.js?v='+fassung),'Kachel und Titelbild auf der Spieleseite');
+ok(spiele.includes('href="../stadt/"')&&spiele.includes('assets/games/stadt.webp'),'Kachel und Titelbild auf der Spieleseite');
 ok(/data-eigenes-design/.test(html)&&d.querySelector('header a').getAttribute('href')==='../games/','eigenes Design, Weg zur Spieleseite');
 ok(/from '\.\.\/schule\/vendor\/three\.module\.min\.js'/.test(fs.readFileSync(path.join(dir,'render.js'),'utf8')),'three.js aus dem Schul-Spiel');
 ok(!d.querySelector('.lehrkraft')&&!/Lehrkr/.test(html),'keine Hinweise fuer Lehrkraefte');

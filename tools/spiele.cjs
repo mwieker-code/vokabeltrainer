@@ -13,15 +13,12 @@ const fs=require('node:fs'),path=require('node:path');
 const ROOT=path.resolve(__dirname,'..');
 const MIN_TEIL=6;   // kleinere Abschnitte gibt es nur ueber "Ganze Unit" bzw. "Alle Themen"
 const FAECHER=[
- {dir:'year6',fach:'Year 6',schluessel:'vt6',start:'y6u2',altAll:'y6u2',
-  extraKachel:'\n <a class="spiel" href="../shop/"><canvas data-bild="shop" width="640" height="320" aria-hidden="true"></canvas><div class="text"><h2>Shopping Trip</h2><p>Supermarkt in 3D: Einkaufsliste abarbeiten, auf Englisch an der Kasse bezahlen, Budget-Challenge und Team-Duell.</p><p class="stand" data-stand="shop"></p></div></a>'
-   +'\n <a class="spiel" href="../stadt/"><canvas data-bild="stadt" width="640" height="320" aria-hidden="true"></canvas><div class="text"><h2>Town Race</h2><p>Go-Kart-Rennen durch eine englische Stadt: Wegbeschreibungen hören und richtig abbiegen – allein oder zu zweit im Splitscreen.</p><p class="stand" data-stand="stadt"></p></div></a>',
-  extraSkript:'<script src="../shop/bild.js?v={{V}}"></script><script src="../stadt/bild.js?v={{V}}"></script>'},
+ {dir:'year6',fach:'Year 6',schluessel:'vt6',start:'y6u2',altAll:'y6u2',extras:true},
  {dir:'year5',fach:'Year 5',schluessel:'vt5'},
  {dir:'year7',fach:'Year 7',schluessel:'vt7'},
  {dir:'year8',fach:'Year 8',schluessel:'vt8'},
  {dir:'year9',fach:'Year 9',schluessel:'vt9',ohne:['Skills – Writing a discussion']},
- {dir:'year10',fach:'Year 10',schluessel:'vt10'},
+ {dir:'year10',fach:'Year 10',schluessel:'vt10',extras:true},
  {dir:'bili/history',fach:'History',schluessel:'vt:bili:history',eineUnit:'History',alleName:'Alle Themen'},
  {dir:'bili/geography',fach:'Geography',schluessel:'vt:bili:geography',eineUnit:'Geography',alleName:'Alle Themen'}
 ];
@@ -52,8 +49,9 @@ function seite(vorlage,f,unter){
   .replaceAll('{{WURZEL}}',rel(ort,'')+'/')
   .replaceAll('{{CODE}}',(rel(ort,'year6/'+vorlage.replace('.html',''))||'.')+'/')
   .replaceAll('{{FIGUREN}}',rel(ort,'year6/figuren.js'))
-  .replaceAll('{{EXTRA_KACHEL}}',vorlage==='games.html'?f.extraKachel||'':'')
-  .replaceAll('{{EXTRA_SKRIPT}}',vorlage==='games.html'?f.extraSkript||'':'')
+  .replace(/<!-- EXTRAS -->([\s\S]*?)<!-- ENDE -->/g,(_,inhalt)=>f.extras?inhalt:'')
+  .replaceAll('{{MARKT}}',f.dir==='year10'?'../../year6/shop/?year=10':'../shop/')
+  .replaceAll('{{RENNEN}}',f.dir==='year10'?'../../year6/stadt/?year=10':'../stadt/')
   .replaceAll('{{FACH_GROSS}}',f.fach.toUpperCase())
   .replaceAll('{{FACH}}',f.fach)
   .replaceAll('{{V}}',v)
