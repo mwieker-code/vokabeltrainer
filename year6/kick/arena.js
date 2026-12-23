@@ -1,5 +1,6 @@
 /* Free Kick Tour · Raumkoordinaten in Metern, positive Spieltiefe = -Z.
    Dieselbe Kameramatrix wie SX und SY. Keine zweite Schusssimulation. */
+import {squad} from './athletes.js?v=20261224-squad';
 import * as T from '../schule/vendor/three.module.min.js';
 
 const clamp=x=>Math.max(0,Math.min(1,x)), pi=Math.PI;
@@ -32,15 +33,7 @@ function turf(){
   g.fillStyle='#021e3425';g.fillRect(0,0,w,h/2);
  });
 }
-function shirt(k){
- return texture(256,256,g=>{
-  g.fillStyle=k.trikot;g.fillRect(0,0,256,256);
-  if(k.streifen){g.fillStyle=k.streifen;for(let i=0;i<256;i+=76)g.fillRect(i,0,38,256);}
-  for(let i=0;i<256;i+=4){g.fillStyle='#0000000c';g.fillRect(i,0,1,256);}
-  g.fillStyle=k.schrift;g.textAlign='center';g.font='900 34px sans-serif';
-  g.fillText(k.name,128,62,220);g.font='900 156px sans-serif';g.fillText(k.nr,128,211);
- });
-}
+const smoothStep=x=>clamp(x)**2*(3-2*clamp(x));
 function makeArena(){
  const renderer=new T.WebGLRenderer({alpha:true,antialias:true,powerPreference:'high-performance'});
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
@@ -128,78 +121,14 @@ function makeArena(){
    bar(ball,p.clone().lerp(q,.28).normalize().multiplyScalar(.11),mid,.0017,dark);
   }
  }
- function actor(k,role){
-  const root=new T.Group(),body=new T.Group(),sh=shadow(1.05);
-  root.add(body);scene.add(root);
-  const keeper=role==='keeper',striker=role==='striker',skin=k.haut;
-  const chest=mesh(body,new T.CylinderGeometry(.224,.164,.49,20),k.trikot,0,1.19,0,1,1,.65);
-  oval(body,k.hose,0,.91,0,.192,.14,.133);
-  oval(body,k.trikot,0,1.407,0,.231,.076,.133);
-  bar(body,v(0,1.42,0),v(0,1.56,0),.078,skin);
-  oval(body,k.schrift,0,1.462,0,.109,.024,.1);
-  const head=new T.Group();body.add(head);head.position.y=1.63;
-  oval(head,skin,0,0,0,.126,.159,.133);
-  oval(head,k.haar,0,.077,.022,.14,.111,.149);
-  oval(head,k.haar,0,.026,.076,.12,.099,.085);
-  if(k.name==='MIA'||k.name==='POPP')oval(head,k.haar,0,.025,.18,.073,.15,.06).rotation.x=-.48;
-  for(let j=0;j<17;j++){
-   const a=j*2.4,r=Math.sqrt(j/17);
-   oval(head,k.haar,.105*r*Math.cos(a),.172-.075*r,.015+.105*r*Math.sin(a),.047,.045,.053);
-  }
-  if(k.fuchs){
-   for(const a of [-1,1])mesh(head,new T.ConeGeometry(.076,.19,4),skin,a*.09,.173,0).rotation.z=-a*.3;
-   oval(body,skin,.18,.84,.21,.08,.23,.09).rotation.z=-.66;
-  }
-  if(striker){
-   const label=new T.MeshStandardMaterial({map:shirt(k),roughness:.8});
-   const geo=new T.CylinderGeometry(.227,.168,.444,32,1,true,-1.15,2.3);
-   mesh(body,geo,label,0,1.19,.006,1,1,.66);
-  }
-  const limbs=[];
-  for(const a of [-1,1]){
-   oval(head,skin,a*.123,0,0,.026,.045,.025);
-   oval(head,0x211c23,a*.05,.004,-.121,.013,.012,.008);
-   const bone=(col)=>bar(body,v(),v(0,1,0),.1,col);
-   const upper=bone(k.hose),thigh=bone(skin),sock=bone(k.stutzen),trim=bone(k.schrift);
-   const sleeve=bone(k.trikot),arm=bone(skin),wrist=bone(keeper?k.trikot:skin);
-   const hand=oval(body,keeper?0xf9ffbc:skin,0,0,0,keeper?.081:.047,keeper?.105:.066,.055);
-   const boot=oval(body,striker?0xeaff46:0x172239,0,0,0,.073,.067,.145);
-   const sole=oval(body,0x111424,0,0,0,.075,.025,.15);
-   limbs.push((run,kick,joy,step,jump,dive)=>{
-    const hip=v(a*.1,.91,0),knee=v(a*.14,.5,-.096+step*a*.16),foot=v(a*.184,.082,.014+step*a*.36);
-    if(striker){foot.z+=a*.123*(1-run-kick);knee.z+=a*.05;}
-    if(striker&&a===1){
-     knee.z-=kick*.28;knee.y+=kick*.17;foot.z-=kick*.7;foot.y+=kick*.45+run*.24;
-     foot.x+=kick*.13;
-    }
-    if(keeper){foot.x+=a*.18;knee.x+=a*.1;}
-    foot.y+=Math.max(0,-a*step)*.22;
-    pose(upper,hip,hip.clone().lerp(knee,.62),.111);
-    pose(thigh,hip.clone().lerp(knee,.48),knee,.086);
-    pose(sock,knee,foot,.067);pose(trim,knee,knee.clone().lerp(foot,.11),.069);
-    boot.position.copy(foot);boot.position.z-=.043;sole.position.copy(boot.position);sole.position.y-=.046;
-    const spread=keeper?.23:.03;
-    const shoulder=v(a*.198,1.389,0),elbow=v(a*(.29+spread+run*.13),1.1+joy*.49+dive*.23,-.025-step*a*.18);
-    const palm=v(a*(.29+spread+.07+run*.33),.88+joy*1.04+dive*.62,-.19-step*a*.28);
-    if(role==='wall'){palm.set(-a*.13,1.08,-.165);}
-    pose(sleeve,shoulder,shoulder.clone().lerp(elbow,.63),.089);
-    pose(arm,shoulder.clone().lerp(elbow,.52),elbow,.065);
-    pose(wrist,elbow,palm,keeper?.073:.055);hand.position.copy(palm);
-   });
-  }
-  function update(x,y,z,angle,t,run=0,kick=0,joy=0,step=0,dive=0,scale=1){
-   root.visible=sh.visible=true;root.scale.setScalar(scale);root.position.set(x,y,-z);root.rotation.y=angle;
-   body.rotation.x=-.05-.17*run-(striker?.13:0);body.rotation.z=dive*1.23+run*.12+(striker?.055+.018*Math.sin(t*2):0);
-   body.position.y=.008*Math.sin(t*4)+Math.abs(dive)*.4;
-   head.rotation.y=.085*Math.sin(t*2);sh.position.set(x,.016,-z);sh.material.opacity=.8/(1+Math.abs(y)*3);
-   for(const fn of limbs)fn(run,kick,joy,step,y,Math.abs(dive));
-  }
-  return {root,sh,update,hide(){root.visible=sh.visible=false;}};
- }
- const kit=(col,skin)=>({trikot:col,hose:0x11223c,stutzen:col,haut:skin,haar:0x2d1f1a,schrift:0xffffff});
- const keeper=actor(kit(0xff792f,0xae6a47),'keeper');
- const wall=[0xbe8560,0x834326,0xf1ba8c,0x974737].map(c=>actor(kit(0x1862dd,c),'wall'));
+ const actor=squad({T,scene,texture,mesh,oval,shadow,v,up,clamp,pi,material});
+ const team=(trikot,nr)=>({trikot,nr,name:'FC',hose:0x10243a,stutzen:trikot,schrift:0xffffff});
+ const keeper=actor(team(0xff792f,'1'),'keeper',3);
+ const wall=[0,2,3,1].map((id,i)=>actor(team(0x1862dd,String(2+i)),'wall',id));
  const strikers=new Map();
+ const portrait=new T.PerspectiveCamera(33,1,.04,10);
+ const frontLight=new T.DirectionalLight(0xfff2e4,1.3);
+ frontLight.position.set(-2,3,5);scene.add(frontLight);
  let hit=false;
  return function draw(ctx,a){
   const {G,W,H,F,CH,Y0,CX,CZW,cfx,cfz,o,b,keeper:L,kit,lite,ruhig}=a;
@@ -237,25 +166,46 @@ function makeArena(){
    attr.needsUpdate=true;hit=amp>0;
   }
   const dive=L.p*L.dir,land=G.mode==='result'?clamp(G.t/.42):0;
-  // Pivot around the keeper's hips. His gloves arrive at the intercept.
-  const roll=dive*(1.17+.35*land),lift=Math.abs(dive)*((1-land)*Math.max(.24,(R?.keeper.aimY||1)-.37)+land*.13);
-  keeper.update(L.x-Math.sin(roll)*1.31,lift,D-.35,pi,time,0,0,0,0,dive);
-  keeper.root.children[0].rotation.z=roll;
-  keeper.root.children[0].position.y=0;
+  const roll=dive*(1.17+.28*land),lift=Math.abs(dive)*((1-land)*Math.max(.24,(R?.keeper.aimY||1)-.37)+land*.13);
+  keeper.update({x:L.x-Math.sin(roll)*1.31,y:lift,z:D-.35,angle:pi,t:time,dive,land});
   for(let i=0;i<4;i++){
    if(i>=o.wall){wall[i].hide();continue;}
-   const rise=R?Math.max(0,1-Math.pow((t-R.tw)/.26,2)):0;
-   wall[i].update(G.wallX+(i-(o.wall-1)/2)*.5,rise*.23,9.15,pi+camera.rotation.y,time+i);
+   const rise=R?Math.max(0,1-Math.pow((t-R.tw+(i-1.5)*.021)/.26,2)):0;
+   wall[i].update({x:G.wallX+(i-(o.wall-1)/2)*.5,y:rise*.23,z:9.15,angle:pi+camera.rotation.y,t:time+i,jump:rise});
   }
   for(const figure of strikers.values())figure.hide();
-  if(!strikers.has(kit))strikers.set(kit,actor(kit,'striker'));
-  const ready=['intro','aim'].includes(G.mode),run=G.mode==='anlauf'?clamp(G.t/.3):ready?0:1;
-  const follow=G.mode==='flight'?Math.sin(pi*clamp(G.ft/.42)):0;
-  const joy=G.mode==='celebrate'?1:G.mode==='result'&&R.kind==='tor'?clamp(G.t*3):0;
-  const scale=Math.min(.94,(H*.87-Y0-CH*F/depth)*8.4/(F*2.05));
-  const dx=-.18*scale-(1-run)*.64,dz=-.05-(1-run)*.39;
-  strikers.get(kit).update(G.bx+dx*cfz+dz*cfx,joy*.05*(1+Math.sin(time*8)),dz*cfz-dx*cfx,camera.rotation.y,time,
-    Math.sin(run*pi)+follow,follow,joy,Math.sin(run*2*pi),0,Math.max(.44,scale));
+  if(!strikers.has(kit)){
+   const id=Object.values(window.Spieler.KADER).indexOf(kit);
+   strikers.set(kit,actor(kit,'striker',Math.max(0,id)));
+  }
+  const hero=strikers.get(kit);
+  const ready=['intro','aim'].includes(G.mode),run=G.mode==='anlauf'?clamp(G.t/a.runup):ready?0:1;
+  const flight=G.mode==='flight'||G.mode==='result'?G.ft:-1;
+  const joy=G.mode==='celebrate'?1:G.mode==='result'&&R.kind==='tor'?smoothStep(G.t/.53):0;
+  const sad=G.mode==='result'&&R.kind!=='tor'?smoothStep(G.t/.6):0;
+  const scale=Math.max(.44,Math.min(.96,(H*.87-Y0-CH*F/depth)*8.4/(F*2.05)));
+  const dx=-.18*scale,dz=-.116*scale;
+  const close=hero.ready&&!ruhig&&G.mode==='result'&&joy>0&&G.t>.63&&G.t<1.86&&
+   (G.goals===1||G.streak%3===0||G.golden||G.k%5===0);
+  frontLight.intensity=close?1.26:.62;
+  if(close){
+   // Kamera auf Augenhöhe. Nur das aktuelle Modell und die Beleuchtung zeichnen.
+   hero.update({x:0,z:0,angle:pi+.12*Math.sin(time*2),t:time,run:1,flight:1,joy});
+   const hidden=scene.children.filter(m=>m.visible&&!m.isLight&&m!==hero.root);
+   for(const m of hidden)m.visible=false;
+   portrait.aspect=W/H;
+   portrait.position.set(.095,1.63,Math.max(1.78,1.45*H/W)+.11*(G.t-.63));
+   portrait.lookAt(0,1.455,0);portrait.updateProjectionMatrix();
+   ctx.save();ctx.filter=lite?'none':'blur(5px)';
+   ctx.drawImage(img,-W*.58,-H*.08,W*2.16,H*1.25);ctx.restore();
+   ctx.fillStyle='#06192866';ctx.fillRect(0,0,W,H);
+   renderer.render(scene,portrait);
+   for(const m of hidden)m.visible=true;
+   ctx.drawImage(renderer.domElement,0,0,W,H);
+   return 'goal';
+  }
+  hero.update({x:G.bx+dx*cfz+dz*cfx,z:dz*cfz-dx*cfx,angle:camera.rotation.y,
+   t:time,run,flight,joy,sad,scale,aim:Math.sign(a.aim||0)});
   renderer.render(scene,camera);
   ctx.drawImage(renderer.domElement,0,0,W,H);
   return true;

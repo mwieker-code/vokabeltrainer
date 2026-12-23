@@ -46,7 +46,7 @@ const TORWART={leicht:{name:'Leicht',read:-0.12,react:0.08,dive:0.85,hecht:1.5,p
                stark:{name:'Stark',read:0.12,react:-0.04,dive:1.1,hecht:2.4,punkte:1.25,info:'schneller, ahnt mehr'}};
 const torwart=()=>TORWART[G.torwart]||TORWART.normal;
 const GW=3.66,GH=2.44,BR=0.11,POST=0.12,WALLZ=9.15,WALLH=1.95;
-const RUNUP=0.3,KRAFT_MAX=2800;      // Anlauf (s), hoechstes Tempo der Kraftleiste
+const RUNUP=0.46,KRAFT_MAX=2800;      // Anlauf (s), hoechstes Tempo der Kraftleiste
 /* Zeitlupe: Der Flug wird etwas gedehnt gezeigt, aber nie laenger als 1,25 s. */
 const zeitlupe=T=>clamp(T*1.35,0.55,1.25)/T;
 /* Drei Orte. D: Abstand zum Tor (m), wall: Spieler in der Mauer, wind: hoechster
@@ -337,11 +337,11 @@ function hud(){
 function showPlayers(){
   const box=$('players');if(!box)return;
   const missing=Math.max(0,UNLOCK-totalTours());
-  const knopf=(id,name,frei,info)=>'<button data-player="'+id+'" aria-pressed="'+(player()===id)+'"'+(frei?'':' disabled')+'><canvas class="p-bild" width="120" height="132" aria-hidden="true"></canvas><span>'+name+(info?'<small>'+info+'</small>':'')+'</span></button>';
+  const knopf=(id,name,frei,info)=>'<button data-player="'+id+'" aria-pressed="'+(player()===id)+'"'+(frei?'':' disabled')+'><span class="p-bild" aria-hidden="true"></span><span>'+name+(info?'<small>'+info+'</small>':'')+'</span></button>';
   box.innerHTML=knopf('leo','Leo',true,'Nr. 9')+knopf('mia','Mia',true,'Nr. 10')+knopf('messi','Messi',true,'Nr. 10')+knopf('ronaldo','Ronaldo (CR7)',true,'Nr. 7')+knopf('popp','Popp',true,'Nr. 11')+knopf('flash','Flash',unlocked(),unlocked()?'der Fuchs':'noch '+missing+'× Tour');
   box.querySelectorAll('[data-player]').forEach(b=>{
     b.onclick=()=>{if(b.disabled)return;saved.player=b.dataset.player;save();showPlayers();};
-    vorschau(b.querySelector('canvas'),b.dataset.player);
+
   });
 }
 function showModes(){
@@ -987,7 +987,23 @@ function draw(){
     const x=SX(G.shot.fx,G.shot.D),y=SY(G.shot.fy,G.shot.D,G.shot.fx);
     ctx.translate(-clamp(x/W,0,1)*W*zoom,-clamp(y/H,0,1)*H*zoom);ctx.scale(1+zoom,1+zoom);
   }
-  if(G.q&&window.KickArena?.draw(ctx,{G,W,H,F,CH,Y0,CX,CZW,cfx,cfz,o:ORTE[G.station],b:ballLage(),keeper:keeperLage(),kit:SP.KADER[player()],lite,ruhig})){
+  const scene=G.q&&window.KickArena?.draw(ctx,{G,W,H,F,CH,Y0,CX,CZW,cfx,cfz,o:ORTE[G.station],b:ballLage(),
+    keeper:keeperLage(),kit:SP.KADER[player()],lite,ruhig,runup:RUNUP,aim:G.marker?.x||G.shot?.fx});
+  if(scene==='goal'){
+    ctx.restore();ctx.save();
+    const shade=ctx.createLinearGradient(0,H*.61,0,H);
+    shade.addColorStop(0,'#07152200');shade.addColorStop(1,'#06101fee');ctx.fillStyle=shade;ctx.fillRect(0,0,W,H);
+    ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#d5ff51';ctx.font='900 22px '+FONT;
+    ctx.fillText('TOR!  +'+G.shot.points+' P',W/2,H-73);
+    ctx.fillStyle='#fff';ctx.font='800 16px '+FONT;ctx.fillText(G.q.en,W/2,H-48,W-24);
+    ctx.font='600 12px '+FONT;ctx.fillText(G.q.de,W/2,H-26,W-24);
+    if(G.paused){
+      ctx.fillStyle='#06101fcc';ctx.fillRect(0,0,W,H);
+      ctx.font='800 24px '+FONT;ctx.fillStyle='white';ctx.fillText('Pause',W/2,H/2);
+    }
+    ctx.restore();return;
+  }
+  if(scene){
     tafeln(false);
     if(G.mode==='flight'&&!ruhig){
       const r=G.shot,p=ballLage();
@@ -1038,13 +1054,6 @@ function draw(){
     ctx.fillStyle='rgba(13,16,23,.72)';ctx.fillRect(0,0,W,H);ctx.fillStyle='#F4F1EA';ctx.textAlign='center';ctx.textBaseline='middle';
     ctx.font='800 26px '+FONT;ctx.fillText('Pause',W/2,H/2-12);ctx.font='500 14px '+FONT;ctx.fillText('Tippen zum Weiterspielen',W/2,H/2+18);
   }
-}
-/* Vorschaubild im Spieler-Knopf: dieselbe Zeichnung wie im Spiel */
-function vorschau(cv,wer){
-  let c2=null;try{c2=cv&&cv.getContext?cv.getContext('2d'):null;}catch(e){c2=null;}
-  if(!c2||!SP)return;
-  c2.setTransform(1,0,0,1,0,0);c2.clearRect(0,0,120,132);
-  SP.schuetze(c2,60,126,0.86,wer,{pose:'jubel',t:0.35});
 }
 /* Sparstufe: Laeuft das Spiel zu langsam, faellt Beiwerk weg. */
 let lite=false,slowFor=0;
