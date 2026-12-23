@@ -220,6 +220,32 @@ ok(Math.abs(leicht.m-0.8)<1e-9&&normal.m===1&&Math.abs(stark.m-1.25)<1e-9,'Punkt
 ok(JSON.parse(w.localStorage.getItem('vt6:kick:v1')).torwart==='stark'&&d.querySelector('[data-torwart="stark"]').getAttribute('aria-pressed')==='true','Wahl gespeichert und sichtbar');
 d.querySelector('[data-torwart="normal"]').click();
 
+/* Dieselbe Flugbahn für Vorschau und Schuss, auch nach einer Zielpause. */
+ok(d.querySelectorAll('#pokale .frei').length>=3,'Tour, Hattrick und fehlerfreie Runde werden geehrt');
+d.getElementById('schnell').click();toAim();
+for(const station of [0,1,2]){
+ G.k=S.PER*station;G.station=station;G.bx=[0,-4,8][station];S.layout();
+ for(const seite of [-1,1]){
+  G.wind=seite*S.ort().wind;G.wallSide=seite;
+  G.wallX=G.bx+(seite*1.85-G.bx)*S.WALLZ/S.ort().D;
+  for(let i=0;i<4;i++){
+   const m=S.mitte(i,G.time);
+   for(const u of [80,1400,3800]){
+    const eingabe=S.zielhilfe({tx:m.x,ty:m.y,u,c:0,src:'wisch'});
+    const v=S.flugbahn(eingabe),r=S.plan(eingabe);
+    ok(r.zone===i&&Math.abs(r.fx-m.x)<.001&&Math.abs(r.fy-m.y)<.001,'Normal trifft das gewählte Feld unabhängig vom Tempo');
+    ok(v.blocked===r.blocked&&v.T===r.T&&v.at(.45).x===r.at(.45).x,'Vorschau berücksichtigt Wind, Mauer und Effet');
+   }
+   const klick=S.flugbahn(S.zielhilfe({tx:m.x,ty:m.y,u:1250,c:0,src:'knopf'},true));
+   ok(!klick.blocked&&klick.zone===i,'Tastenziel bleibt bei Wind und Mauer erreichbar');
+  }
+ }
+}
+G.drag=[{x:180,y:470,t:0},{x:120,y:220,t:.21}];
+const vor=S.vorschuss();G.drag.push({x:120,y:220,t:2});
+ok(S.vorschuss().u===vor.u,'Stillhalten ändert das Tempo nicht');
+S.pause(true);ok(!G.drag&&!G.charge&&!S.vorschuss(),'Pause verwirft angefangene Gesten');
+S.showMenu();
 /* Einbindung */
 ok(fs.readFileSync(path.join(root,'year6/games/index.html'),'utf8').includes('href="../kick/"')&&fs.readFileSync(path.join(root,'assets/learning.js'),'utf8').includes('Free Kick Tour mit deinen Vokabeln'),'in der Games-Rubrik von Year 6');
 ok(fs.readFileSync(path.join(root,'build.cjs'),'utf8').includes("'year6/kick'"),'Seite im Build');
