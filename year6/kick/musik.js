@@ -138,7 +138,37 @@ function sfx(name){
 function setze(on){
   an=!!on;try{localStorage.setItem(KEY,an?'an':'aus');}catch(e){}
   if(!an)stop();
+  if(mix)pressure(mix.d,mix.phase);
 }
-window.KickMusik={start,stop,pause,tempo,fehler,ziel:()=>ende(true),abpfiff:()=>ende(false),setze,sfx,geraeusche:Object.keys(GERAEUSCH),
+// Stadium, heartbeat and the sudden-death recording share the game context.
+// A late download can never restart a layer after leaving the match.
+const clips={},layers={},base=document.currentScript?.src||location.href;
+let mix=null;
+function pressure(d,phase){
+ mix=d?{d,phase}:null;
+ if(!mix){
+  for(const name in layers){layers[name].source.stop();delete layers[name];}
+  if(master)master.gain.setTargetAtTime(.235,ac.currentTime,.08);
+  return;
+ }
+ if(!bereit())return;
+ const hush=phase==='hush'||phase==='live'&&d.decisive||phase==='opening'&&d.decisive;
+ const level=hush?.015:.235;
+ master.gain.setTargetAtTime(d.sudden?0:level,ac.currentTime,.1);
+ const volumes={crowd:toene()&&!hush?(phase==='crowd'?.34:.085+.15*d.pressure):0,
+  pulse:toene()&&hush&&d.decisive?.86:0,sudden:d.sudden&&an?(hush?.14:.29):0};
+ for(const [name,volume] of Object.entries(volumes)){
+  if(layers[name])layers[name].gain.gain.setTargetAtTime(volume,ac.currentTime,.11);
+  else if(volume&&!clips[name]){
+   clips[name]=fetch(new URL('audio/'+name+'.mp3',base)).then(r=>r.arrayBuffer()).then(b=>ac.decodeAudioData(b))
+    .then(b=>{clips[name]=b;if(mix)pressure(mix.d,mix.phase);}).catch(()=>{delete clips[name];});
+  }else if(volume&&clips[name]?.duration){
+   const source=ac.createBufferSource(),gain=ac.createGain();
+   source.buffer=clips[name];source.loop=true;source.connect(gain);gain.connect(ac.destination);
+   gain.gain.value=0;gain.gain.setTargetAtTime(volume,ac.currentTime,.1);source.start();layers[name]={source,gain};
+  }
+ }
+}
+window.KickMusik={pressure,start,stop,pause,tempo,fehler,ziel:()=>ende(true),abpfiff:()=>ende(false),setze,sfx,geraeusche:Object.keys(GERAEUSCH),
   get an(){return an;},get laeuft(){return laeuft;},verfuegbar:!!AC};
 })();

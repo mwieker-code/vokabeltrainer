@@ -31,7 +31,7 @@ for(const f of ['year6/grammar/uebung.js','year6/grammar/possessives/data.js','y
 for(const f of ['data.js','musik.js','game.js'])new vm.Script(fs.readFileSync(path.join(out,'year6/climb',f),'utf8'));
 new vm.Script(fs.readFileSync(path.join(out,'year6/figuren.js'),'utf8'));
 for(const f of ['musik.js','game.js'])new vm.Script(fs.readFileSync(path.join(out,'year6/sled',f),'utf8'));
-for(const f of ['spieler.js','musik.js','game.js'])new vm.Script(fs.readFileSync(path.join(out,'year6/kick',f),'utf8'));
+for(const f of ['spieler.js','musik.js','duel.js','game.js'])new vm.Script(fs.readFileSync(path.join(out,'year6/kick',f),'utf8'));
 for(const d of ['year6','year9','bili/history'])new vm.Script(fs.readFileSync(path.join(out,d,'games/data.js'),'utf8'));
 for(const f of ['karte.js','logik.js','spiel.js'])new vm.Script(fs.readFileSync(path.join(out,'year6/schule',f),'utf8'));
 for(const f of ['render.js','vendor/three.module.min.js'])if(!fs.existsSync(path.join(out,'year6/schule',f)))throw new Error('Missing '+f);
