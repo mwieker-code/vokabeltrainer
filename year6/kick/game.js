@@ -63,7 +63,8 @@ const MODI={
  sport:{name:'Sport',info:'40 % Fluglinie · leichter Wind',punkte:1,sweet:[1000,1770],read:.03,react:.02,dive:1.04,wind:.56,preview:.4,inset:[.19,.1],lernen:.48},
  profi:{name:'Profi',info:'Freies Zielen · voller Wind · ×1,5',punkte:1.5,sweet:[1160,1550],read:.09,react:.045,dive:1.12,wind:1.25,preview:0,inset:[.4,.17],lernen:.75}
 };
-const modus=()=>MODI[G.modus]||MODI.sport;
+const boosted={...MODI.sport,sweet:[800,2050]};
+const modus=()=>G.duel?.skill==='sniper'?boosted:MODI[G.modus]||MODI.sport;
 const manuell=()=>G.modus!=='arcade';
 const ort=()=>ORTE[Math.min(ORTE.length-1,Math.floor(G.k/PER))];
 const multiplier=()=>(1+0.1*Math.min(G.streak,10))*modus().punkte*torwart().punkte;
@@ -103,7 +104,7 @@ function trophäen(){
 }
 const totalTours=()=>Object.values(saved.tours).reduce((a,b)=>a+(Number(b)||0),0);
 const unlocked=()=>totalTours()>=UNLOCK;
-const player=()=>saved.player==='flash'&&!unlocked()?'jaro':saved.player;
+const player=()=>G.duel?G.duel.kit:saved.player==='flash'&&!unlocked()?'jaro':saved.player;
 function save(){try{localStorage.setItem(KEY,JSON.stringify(saved));}catch(e){}}
 
 const waehleUnit=id=>{D=UNITS.find(u=>u.id===id)||UNITS.find(u=>u.id===QUELLE.start)||UNITS[0];};
@@ -128,9 +129,11 @@ const frisch=()=>({mode:'menu',part:null,queue:[],k:0,q:null,options:[],right:0,
   muster:[],tendenz:0,drall:0,marker:null,markerZone:-1,charge:null,drag:null,bits:[],confetti:[],sparks:[],popups:[],rings:[],shake:0,jubel:0,flash:0,won:false,
   noKeeper:false,bx:0,kbase:0,wallSide:1,modus:saved.modus,torwart:saved.torwart,station:0});
 const G=frisch();
+let duel;
 
 /* ------------------------------------------------------------- Ablauf */
 function start(partId){
+  G.duel=null;G.tv=null;
   const words=wordsOf(partId);if(words.length<4)return;
   let queue=[];while(queue.length<SHOTS)queue=queue.concat(shuffle(words));
   eingabeAus();$('pause').textContent='Ⅱ';$('pause').setAttribute('aria-label','Pause');
@@ -165,6 +168,12 @@ function next(){
   G.tendenz=tendenz();
   G.kbase=G.lean+G.tendenz*.28+clamp(G.bx*0.06,-0.6,0.6);G.kx=G.kbase;
   G.golden=G.k>=2&&Math.random()<0.16;
+  if(G.duel){
+    const d=G.duel;
+    G.bx=d.bx;G.wind=d.skill==='ice'?0:d.wind;G.wallSide=d.wall;
+    G.wallX=G.bx+(G.wallSide*1.85-G.bx)*WALLZ/o.D;
+    G.lean=G.kbase=G.kx=d.human?0:d.lean;G.golden=false;
+  }
   G.mode=neu?'intro':'aim';G.t=0;
   layout();
   promptEl.textContent=G.q.de;
@@ -172,12 +181,12 @@ function next(){
   chips.querySelectorAll('[data-zone]').forEach(b=>b.onclick=()=>chip(Number(b.dataset.zone)));
   mark();hud();
   resize();
-  if(neu&&G.k>0)M?.sfx('pfiff');
+  if(neu&&G.k>0&&!G.duel)M?.sfx('pfiff');
 }
 function mark(){
   $('hilfe').textContent=!manuell()?'Zum Wort wischen oder 2× tippen':
     G.tendenz?'Torwart erwartet '+(G.tendenz<0?'links':'rechts')+' · Im Grün loslassen':
-    G.marker?'Goldring +60 · Im Grün loslassen':'Wort wählen und im Tor zielen';
+    G.marker?(G.duel?'Goldring für die Statistik · Im Grün loslassen':'Goldring +60 · Im Grün loslassen'):'Wort wählen und im Tor zielen';
   $('schuss').disabled=G.paused||!G.marker||G.mode!=='aim';
   $('drall').disabled=G.paused||G.mode!=='aim'||!G.marker||!!G.charge;
   $('schussText').textContent=G.charge?'Loslassen':G.marker?'Schuss halten':'Ziel wählen';
@@ -197,7 +206,9 @@ function popup(text,color,big){G.popups.push({text,color:color||'#FFC857',life:b
    danach nur noch gezeigt. */
 function shoot(inp){
   if(G.paused||G.mode!=='aim')return null;
+  if(G.duel&&!G.duel.released){duel.seal(inp);return null;}
   const R=plan(inp);
+  if(G.duel?.defense)window.KickDuel.defend(R,G.duel.defense);
   // Nur abgegebene Schüsse verändern das Gedächtnis. Vier Versuche pro Tour merken.
   if(Math.abs(R.fx)>.25){
     G.muster.push(Math.sign(R.fx));if(G.muster.length>4)G.muster.shift();
@@ -209,20 +220,21 @@ function shoot(inp){
 /* Plant einen Schuss, ohne ihn abzugeben (auch fuer die Tests). */
 function flugbahn(inp){
   const o=ort(),md=modus(),[lo,hi]=md.sweet;
-  const u=clamp(Number(inp.u)||0,0,4000),c=clamp(Number(inp.c)||0,-2.4,2.4);
+  const u=clamp(Number(inp.u)||0,0,4000),c=clamp(Number(inp.c)||0,-2.4,2.4)*(G.duel?.skill==='tornado'?1.45:1);
   let tx=clamp(Number(inp.tx)||0,-8,8),ty=Number(inp.ty)||0;
   let v=14+clamp((u-400)/1400,0,1.3)*16,kraft='gut';
   if(u>hi){ty+=(u-hi)/700;kraft='fest';}
   if(u<lo){const f=(lo-u)/lo;ty-=f*1.6;v*=1-f*0.45;kraft='schwach';}
   ty=clamp(ty,BR,8);
+  if(G.duel?.skill==='rocket')v*=1.24;
   const bx=G.bx,fx=tx+G.wind,fy=ty,T=Math.hypot(tx-bx,o.D)/v,slow=zeitlupe(T),Tv=T*slow,arc=0.3+0.75*fy+(kraft==='schwach'?0.35:0);
-  const zeit=G.time+RUNUP+Tv;
+  const zeit=G.time+runTime()+Tv;
   const R={tx,ty,fx,fy,u,c,T,Tv,slow,arc,kraft,wind:G.wind,D:o.D,zeit,src:inp.src||'wisch',golden:G.golden,station:G.station,done:false};
   R.bx=bx;
   R.at=t=>({x:bx+(tx-bx)*t+c*4*t*(1-t)+R.wind*t*t,y:Math.max(BR,BR+(fy-BR)*t+arc*4*t*(1-t)),z:o.D*t});
   /* Mauer */
   let blocked=false;
-  if(o.wall){const tw=WALLZ/o.D,p=R.at(tw);blocked=Math.abs(p.x-G.wallX)<o.wall*0.25+BR&&p.y<WALLH+BR;R.tw=tw;}
+  if(o.wall){const tw=WALLZ/o.D,p=R.at(tw);blocked=Math.abs(p.x-G.wallX)<o.wall*0.25+BR&&p.y<WALLH+BR+(G.duel?.pressure||0)*.21;R.tw=tw;}
   /* Torebene */
   R.inGoal=Math.abs(fx)<=GW-BR&&fy<=GH-BR;
   const zone=R.inGoal?tafelAn(fx,fy,zeit):-1;
@@ -249,10 +261,10 @@ function plan(inp){
   /* Torwart: ahnt er die Ecke, fliegt er dorthin, sonst bleibt er stehen oder
      springt auf gut Glueck in eine Ecke. Weiter als torwart().hecht Meter kommt er nicht - ein scharfer Schuss nah an
      den Pfosten ist immer drin, auch wenn er sich schon zur Ecke lehnt. */
-  const tw=torwart(),read=clamp(o.read+md.read+tw.read,0,0.95),react=Math.max(0.12,o.react-md.react+tw.react),dive=o.dive*md.dive*tw.dive,kx0=G.kx;
+  const tw=G.duel?.spider?TORWART.stark:torwart(),read=clamp(o.read+md.read+tw.read,0,0.95),react=Math.max(0.12,o.react-md.react+tw.react),dive=o.dive*md.dive*tw.dive,kx0=G.kx;
   const vorgriff=G.tendenz!==0&&md.lernen>0&&Math.random()<md.lernen;
-  const reads=vorgriff?Math.sign(fx)===G.tendenz:Math.random()<read;
-  const aimX=vorgriff?G.tendenz*2.35:reads?fx:Math.random()<0.3?kx0:(Math.random()<0.5?-1:1)*2.4;
+  const reads=G.duel?.skill==='fake'?false:vorgriff?Math.sign(fx)===G.tendenz:Math.random()<read;
+  const aimX=G.duel?.skill==='fake'?-Math.sign(fx)*2.1:vorgriff?G.tendenz*2.35:reads?fx:Math.random()<0.3?kx0:(Math.random()<0.5?-1:1)*2.4;
   const startzeit=vorgriff?Math.max(.09,react-.12):react;
   const reach=Math.max(0,T-startzeit),dist=aimX-kx0,kxT=kx0+Math.sign(dist)*Math.min(Math.abs(dist),dive*reach,tw.hecht);
   const weit=fy>1.95?0.55:fy<0.45?0.6:0.75;
@@ -293,8 +305,8 @@ function resolve(R){
     if(R.bonus.some(([n])=>n==='Kurve')&&(R.src==='wisch'||manuell())&&R.umspielt)G.effet=true;
     R.points=pts+R.bonus.reduce((a,b)=>a+b[1],0);
     G.score+=R.points;G.streak++;G.topSerie=Math.max(G.topSerie,G.streak);G.goals++;G.jubel=1;G.flash=1;
-    popup('+'+R.points,R.golden?'#FFD447':'#FFC857');
-    R.bonus.forEach(b=>popup(b[0]+' +'+b[1],'#7FE0D0'));
+    if(!G.duel)popup('+'+R.points,R.golden?'#FFD447':'#FFC857');
+    if(!G.duel)R.bonus.forEach(b=>popup(b[0]+' +'+b[1],'#7FE0D0'));
     if(!ruhig)konfetti(60);
     G.rings.push({x:R.fx,y:R.fy,life:1});
     M?.sfx('netz');M?.sfx('jubel');
@@ -309,10 +321,14 @@ function resolve(R){
     M?.sfx(R.kind==='gehalten'?'gehalten':R.kind==='mauer'?'mauer':R.kind==='pfosten'||R.kind==='latte'?'pfosten':'ooh');
     if(R.kind==='pfosten'||R.kind==='latte')funken(R.fx,Math.min(R.fy,GH),R.D);
   }
+  if(G.duel)duel.record(R);
   mark();hud();
 }
+const runTime=()=>G.duel?.feint ? .84 : RUNUP;
 function update(dt){
   if(G.paused||G.mode==='menu'||G.mode==='over')return;
+  if(G.mode==='lock')return;
+  if(G.mode==='tv')return duel.film(dt);
   G.time+=dt;
   if(G.shake>0)G.shake-=dt;if(G.jubel>0)G.jubel-=dt*0.4;if(G.flash>0)G.flash-=dt*2.5;
   for(const b of G.bits){b.x+=b.vx*dt;b.y+=b.vy*dt;b.vy+=520*dt;b.life-=dt*1.5;}G.bits=G.bits.filter(b=>b.life>0);
@@ -323,20 +339,21 @@ function update(dt){
   if(M)M.tempo(1+0.05*Math.min(G.streak,10));
   if(G.mode==='intro'){G.t+=dt;G.kx=G.kbase;if(G.t>=(ruhig?0.8:2.4)){G.mode='aim';G.t=0;}}
   else if(G.mode==='aim'){
-    G.aimTime+=dt;G.kx=G.kbase+(ruhig?0:Math.sin(G.time*1.4)*0.16);
+    G.aimTime+=dt;G.kx=G.kbase+(ruhig||G.duel?.human?0:Math.sin(G.time*1.4)*0.16);
     if(G.charge){
       G.charge.t+=dt;
       $('kraft').style.setProperty('--stand',100*kraftAus(ladezeit())+'%');
     }
   }else if(G.mode==='anlauf'){
     G.t+=dt;
-    if(G.t>=RUNUP){G.mode='flight';G.ft=0;M?.sfx('schuss');grass();}
+    if(G.t>=runTime()){G.mode='flight';G.ft=0;if(G.duel)M?.pressure?.(G.duel,'strike');M?.sfx('schuss');grass();}
   }else if(G.mode==='flight'||G.mode==='result'){
     G.ft+=dt;
     if(G.mode==='flight'&&G.ft/G.shot.Tv>=G.shot.tEvent)resolve(G.shot);
     else if(G.mode==='result'){
       G.t+=dt;
       if(G.t>=(G.shot.kind==='falsch'?2.4:G.shot.kind==='tor'?1.9:1.6)){
+        if(G.duel)return duel.after();
         if(G.hearts<=0)return finish(false);
         if(G.k>=SHOTS){G.mode='celebrate';G.t=0;promptEl.textContent='Tour geschafft!';chips.innerHTML='';M?.ziel();return;}
         next();
@@ -381,6 +398,12 @@ function finish(won){
   window.LearningFeedback?.tone?.('done');
 }
 function hud(){
+  if(G.duel){
+    $('shots').textContent='⚽ '+(1+G.duel.pair);$('shots').setAttribute('aria-label','Runde '+(1+G.duel.pair));
+    $('points').textContent='SPORT';$('hearts').textContent=G.duel.human?'GK':'VS';
+    $('hearts').removeAttribute('aria-label');$('serie').textContent=G.duel.human?'Verdeckter Schuss':'Quick Duel';
+    return;
+  }
   const ziel=[4,8,12,15].find(n=>n>G.goals);
   $('serie').textContent=G.streak+' in Serie · '+(ziel?G.goals+'/'+ziel+' Tore '+(ziel===15?'🏆':'★'):'Perfekte Tour!');
   $('fortschritt').innerHTML=Array.from({length:SHOTS},(_,i)=>'<i class="'+(G.verlauf[i]||(i===G.k?'aktiv':''))+'"></i>').join('');
@@ -429,7 +452,7 @@ function showMenu(){
   $('levels').querySelectorAll('[data-part]').forEach(b=>b.onclick=()=>start(b.dataset.part));
 }
 function pause(on){
-  if(G.mode==='menu'||G.mode==='over')return;
+  if(G.mode==='menu'||G.mode==='over'||G.mode==='lock')return;
   if(on)eingabeAus();
   G.paused=on;$('pause').textContent=on?'▶':'II';$('pause').setAttribute('aria-label',on?'Weiter':'Pause');
   mark();M?.pause(on);
@@ -590,7 +613,7 @@ window.addEventListener('blur',eingabeAus);
 // Die Ladezeit ist unabhängig von der Bildrate.
 const kraftAus=t=>manuell()?clamp(t/(G.modus==='sport'?1.1:.88),0,1):.5-.5*Math.cos(t*Math.PI*2/1.5);
 document.addEventListener('keydown',e=>{
-  if(stage.hidden)return;
+  if(stage.hidden||duel?.locked)return;
   const k=e.key;
   if(k==='p'||k==='Escape'){e.preventDefault();if(!e.repeat)pause(!G.paused);return;}
   if(k==='m'){e.preventDefault();if(!e.repeat)musikUmschalten();return;}
@@ -623,8 +646,8 @@ document.addEventListener('keyup',e=>{
 $('pause').onclick=()=>pause(!G.paused);
 if($('musik'))$('musik').onclick=musikUmschalten;
 if($('musikMenu'))$('musikMenu').onclick=musikUmschalten;
-$('quit').onclick=showMenu;
-document.addEventListener('visibilitychange',()=>{if(document.hidden)pause(true);});
+$('quit').onclick=()=>G.duel?duel.exit():showMenu();
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&!duel?.locked)pause(true);});
 window.addEventListener('resize',resize);
 
 /* ============================================================ Zeichnen
@@ -1065,7 +1088,7 @@ function status(){
   pills.push({w:Math.max(80,o.name.length*7.6+30),draw:(x,y)=>{ctx.fillStyle='#7FE0D0';ctx.font='800 11px '+FONT;ctx.fillText((G.station+1)+' · '+o.name.toUpperCase(),x+10,y+14);}});
   if(G.wind){const n=Math.max(1,Math.min(3,Math.ceil(Math.abs(G.wind)/0.5))),pf=(G.wind<0?'←':'→').repeat(n);
     pills.push({w:58+n*8,draw:(x,y)=>{ctx.fillStyle='#A9B4C8';ctx.font='700 10px '+FONT;ctx.fillText('WIND',x+10,y+14);ctx.fillStyle='#FFFFFF';ctx.font='900 13px '+FONT;ctx.fillText(pf,x+44,y+14);}});}
-  pills.push({w:50,draw:(x,y)=>{ctx.fillStyle='#FFFFFF';ctx.font='800 13px '+FONT;ctx.fillText('×'+multiplier().toFixed(1).replace('.',','),x+10,y+14);}});
+  if(!G.duel)pills.push({w:50,draw:(x,y)=>{ctx.fillStyle='#FFFFFF';ctx.font='800 13px '+FONT;ctx.fillText('×'+multiplier().toFixed(1).replace('.',','),x+10,y+14);}});
   if(G.golden&&G.mode!=='result')pills.push({w:84,bg:'rgba(255,200,58,.95)',draw:(x,y)=>{ctx.fillStyle='#2A1C00';ctx.font='900 11px '+FONT;ctx.fillText('GOLDBALL ×2',x+9,y+14);}});
   if(G.torwart!=='normal')pills.push({w:G.torwart==='stark'?92:96,bg:G.torwart==='stark'?'rgba(224,65,59,.92)':'rgba(127,224,208,.92)',draw:(x,y)=>{ctx.fillStyle='#10141C';ctx.font='900 10px '+FONT;ctx.fillText('TORWART '+torwart().name.toUpperCase(),x+9,y+14);}});
   if(G.modus==='profi')pills.push({w:52,bg:'rgba(185,147,255,.92)',draw:(x,y)=>{ctx.fillStyle='#1A0B33';ctx.font='900 11px '+FONT;ctx.fillText('PROFI',x+10,y+14);}});
@@ -1111,23 +1134,40 @@ function intro(){
   ctx.globalAlpha=1;
 }
 function draw(){
-  if(!ctx||stage.hidden)return;
+  if(!ctx||stage.hidden||G.mode==='lock')return;
+  if(G.mode==='tv'){
+    // Sample the original shot without running simulation events or mutating scores.
+    const {ft,t,time}=G,v=G.tv,f=v.elapsed/v.duration;
+    const frame=v.type==='opening'?-1:(v.type==='sideline'?-.22+1.4*f:.62+.57*f);
+    G.mode=frame<0?'anlauf':frame<1?'flight':'result';
+    if(v.type==='opening')G.mode='aim';
+    G.ft=frame*(G.shot?.Tv||0);G.t=frame<0?Math.max(0,runTime()+frame*2):Math.max(0,G.ft-G.shot.Tv);
+    G.time=G.shot?G.shot.zeit-G.shot.Tv+G.ft:time+v.elapsed;
+    try{draw();}finally{Object.assign(G,{ft,t,time,mode:'tv'});}
+    return;
+  }
   ctx.save();
   if(G.shake>0&&!ruhig)ctx.translate((Math.random()-.5)*12*G.shake,(Math.random()-.5)*12*G.shake);
   ctx.clearRect(-12,-12,W+24,H+24);
-  if(!ruhig&&G.shot&&(G.mode==='flight'||G.mode==='result')){
+  if(!G.tv&&!ruhig&&G.shot&&(G.mode==='flight'||G.mode==='result')){
     const f=clamp(G.ft/G.shot.Tv,0,1),zoom=.12*f*f*(G.mode==='result'?1-clamp(G.t/.76,0,1):1);
     const x=SX(G.shot.fx,G.shot.D),y=SY(G.shot.fy,G.shot.D,G.shot.fx);
     ctx.translate(-clamp(x/W,0,1)*W*zoom,-clamp(y/H,0,1)*H*zoom);ctx.scale(1+zoom,1+zoom);
   }
   const scene=G.q&&window.KickArena?.draw(ctx,{G,W,H,F,CH,Y0,CX,CZW,cfx,cfz,o:ORTE[G.station],b:ballLage(),
-    keeper:keeperLage(),kit:SP.KADER[player()],lite,ruhig,runup:RUNUP,aim:G.marker?.x||G.shot?.fx});
+    keeper:keeperLage(),kit:SP.KADER[player()],lite,ruhig,runup:runTime(),aim:G.marker?.x||G.shot?.fx});
+  if(scene&&G.tv){
+    ctx.restore();ctx.fillStyle='#061322';ctx.fillRect(0,0,W,H*.055);ctx.fillRect(0,H*.945,W,H*.055);
+    ctx.fillStyle='#fff';ctx.font='800 11px '+FONT;ctx.textAlign='left';
+    ctx.fillText(G.paused?'PAUSE':G.tv.type==='opening'?'FKT SPORTS   /   LIVE':'▶  REPLAY    /    '+(G.tv.type==='sideline'?'CAM 02':'CAM 03'),12,H*.977);
+    return;
+  }
   if(scene==='goal'){
     ctx.restore();ctx.save();
     const shade=ctx.createLinearGradient(0,H*.61,0,H);
     shade.addColorStop(0,'#07152200');shade.addColorStop(1,'#06101fee');ctx.fillStyle=shade;ctx.fillRect(0,0,W,H);
     ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#d5ff51';ctx.font='900 22px '+FONT;
-    ctx.fillText('TOR!  +'+G.shot.points+' P',W/2,H-73);
+    ctx.fillText(G.duel?'TOR!':'TOR!  +'+G.shot.points+' P',W/2,H-73);
     ctx.fillStyle='#fff';ctx.font='800 16px '+FONT;ctx.fillText(G.q.en,W/2,H-48,W-24);
     ctx.font='600 12px '+FONT;ctx.fillText(G.q.de,W/2,H-26,W-24);
     if(G.paused){
@@ -1169,9 +1209,15 @@ function draw(){
     anzeige();
   }
   }
+  if(G.duel?.rain&&!ruhig){
+    ctx.strokeStyle='#e2f6ff60';ctx.lineWidth=.85;ctx.beginPath();
+    for(let i=0;i<100;i++){const y=(i*163+G.time*380)%H,x=(i*97+y*.18)%W;ctx.moveTo(x,y);ctx.lineTo(x+2,y+10);}
+    ctx.stroke();
+  }
   partikel();
   if(G.flash>0&&!ruhig){ctx.fillStyle='rgba(255,255,255,'+(G.flash*0.25)+')';ctx.fillRect(0,0,W,H);}
   ctx.restore();
+  if(G.tv)return;
   steuerHilfen();
   status();
   ctx.textAlign='center';ctx.textBaseline='middle';
@@ -1205,6 +1251,29 @@ function loop(){
 
 window.KickGame={G,start,shoot,plan,ebene,ballSX,ballSY,WINKEL,TORWART,torwart,update,finish,showMenu,pause,chip,auswerten,tafel,mitte,tafelAn,ort,ORTE,MODI,modus,multiplier,player,unlocked,
   flugbahn,zielhilfe,vorschuss,SHOTS,PER,HEARTS,UNLOCK,GW,GH,WALLZ,RUNUP,KRAFT_MAX,layout,SX,SY};
+duel=window.KickDuel?.mount({
+ G,esc,shuffle,M,SP,units:UNITS,key:KEY,text:TEXT,quiet:ruhig,current:()=>D.id,resize,
+ words:id=>UNITS.find(u=>u.id===id).parts.flatMap(p=>p.words),
+ choices:q=>shuffle([q,...distractors(q)]),
+ begin(d,q){
+  waehleUnit(d.unit);Object.assign(G,frisch(),{duel:d,tv:null,queue:[q],modus:'sport',k:d.station*PER,noKeeper:d.human,mode:'lock'});
+  menu.hidden=over.hidden=true;stage.hidden=false;document.querySelector('main.kick').classList.add('spielt','duelling');
+  $('pause').textContent='Ⅱ';$('pause').setAttribute('aria-label','Pause');
+  next();G.mode='aim';resize();loop();musikKnopf();
+ },
+ release(inp){G.duel.released=true;shoot(inp);},
+ glance(el,t,winner){
+  const g=el.getContext('2d');if(!g)return;
+  const scene=window.KickArena?.draw(g,{G:{...G,mode:'aim',time:t,tv:{type:winner?'cup':'glance',elapsed:winner?t:0,duration:3}},
+   W:el.width,H:el.height,F,CH,Y0,CX,CZW,cfx,cfz,o:ort(),b:ballLage(),keeper:keeperLage(),
+   kit:SP.KADER[winner||player()],lite:true,ruhig,runup:RUNUP,aim:G.duel.look});
+  if(winner&&scene){
+   el.hidden=false;el.previousElementSibling.hidden=true;
+  }else if(!scene)el.style.display='none';
+ },
+ leave(){G.tv=null;G.noKeeper=false;G.paused=false;M?.pause(false);M?.pressure?.(null);waehleUnit(saved.unit);
+  document.querySelector('main.kick').classList.remove('duelling');showMenu();}
+});
 if(window.ResizeObserver)new ResizeObserver(resize).observe(canvas);
 showMenu();
 })();

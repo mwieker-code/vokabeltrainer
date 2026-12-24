@@ -262,7 +262,7 @@ export function squad({T,scene,texture,mesh,oval,shadow,v,up,clamp,pi,material})
     palm.position.copy(hand);palm.quaternion.setFromUnitVectors(v(0,-1,0),hand.clone().sub(elbow).normalize());
    });
   }
-  function update({x,z,y=0,angle,t,run=0,flight=-1,joy=0,dive=0,land=0,scale=1,aim=0,jump=0,sad=0}){
+  function update({x,z,y=0,angle,t,run=0,flight=-1,joy=0,dive=0,land=0,scale=1,aim=0,jump=0,sad=0,lift=null}){
    dress(joy,t);root.visible=sh.visible=true;root.scale.setScalar(scale);
    root.position.set(x,y,-z);root.rotation.y=angle;
    const wave=Math.sin(t*3+id),breath=Math.sin(t*2.7+id);
@@ -316,14 +316,28 @@ export function squad({T,scene,texture,mesh,oval,shadow,v,up,clamp,pi,material})
      const side=.122+.26*push+.1*swing+.065*celebrate;
      const balance=push*(a>0?-.2:.17);
      hand=shoulder.clone().add(v(a*side,-.57+.41*push+balance+.17*swing+celebrate*1.04,-.085+a*(.39*back-.27*swing)-.21*joy));
-     if(joy>0&&a<0)hand.lerp(v(-.244,1.48+.134*Math.sin(t*9),-.324),joy);
+     if(joy>0){
+      if(id%3===0&&a<0)hand.lerp(v(-.244,1.48+.134*Math.sin(t*9),-.324),joy);
+      if(id%3===1)hand.lerp(v(.8*a,1.4+.11*wave,-.04),joy);
+      if(id%3===2)hand.lerp(v(.36*a,2.04+.06*wave,-.12),joy);
+     }
+     if(sad>0&&id%2)hand.lerp(v(.15*a,1.61,-.22),sad);
     }
+    if(lift!==null)hand.set(.156*a,1.215+.718*lift,-.322);
     const reach=hand.clone().sub(shoulder);
     if(reach.length()>.602)hand.copy(shoulder).add(reach.setLength(.602));
     arms[i]({shoulder,hand,joy});
    }
   }
-  return {root,update,get ready(){return !!atlas.image;},hide(){root.visible=sh.visible=false;}};
+  // Reuse one jersey texture per avatar, even for long tournaments.
+  let printed=k.name;
+  function print(name){
+   if(printed===name)return;
+   printed=name;
+   const old=front.material;
+   front.material=uniform({...k,name});old.map.dispose();old.dispose();
+  }
+  return {root,update,print,get ready(){return !!atlas.image;},hide(){root.visible=sh.visible=false;}};
  }
  return figure;
 }

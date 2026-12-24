@@ -1,6 +1,6 @@
 /* Free Kick Tour · Raumkoordinaten in Metern, positive Spieltiefe = -Z.
    Dieselbe Kameramatrix wie SX und SY. Keine zweite Schusssimulation. */
-import {squad} from './athletes.js?v=20261224-squad';
+import {squad} from './athletes.js?v=20261226-duel';
 import * as T from '../schule/vendor/three.module.min.js';
 
 const clamp=x=>Math.max(0,Math.min(1,x)), pi=Math.PI;
@@ -123,9 +123,22 @@ function makeArena(){
  }
  const actor=squad({T,scene,texture,mesh,oval,shadow,v,up,clamp,pi,material});
  const team=(trikot,nr)=>({trikot,nr,name:'FC',hose:0x10243a,stutzen:trikot,schrift:0xffffff});
- const keeper=actor(team(0xff792f,'1'),'keeper',3);
+ const keepers=new Map([[3,actor(team(0xff792f,'1'),'keeper',3)]]);
  const wall=[0,2,3,1].map((id,i)=>actor(team(0x1862dd,String(2+i)),'wall',id));
  const strikers=new Map();
+ const cup=new T.Group();scene.add(cup);cup.visible=false;
+ const gold=new T.MeshStandardMaterial({color:0xffc442,metalness:.62,roughness:.21});
+ const base=new T.MeshStandardMaterial({color:0x10253d,roughness:.34});
+ const profile=[[0,-.214],[.10,-.214],[.1,-.188],[.046,-.166],[.023,-.09],[.033,-.057],
+  [.077,-.04],[.103,-.015],[.12,.038],[.129,.152],[.136,.16],[.134,.17],[.12,.17],[.115,.06],[.102,.015],[0,-.02]];
+ mesh(cup,new T.LatheGeometry(profile.map(([r,y])=>new T.Vector2(r,y)),48),gold,0,0,0);
+ mesh(cup,box,base,0,-.245,0,.225,.063,.20);
+ mesh(cup,box,gold,0,-.245,-.102,.155,.037,.006);
+ for(const dir of [-1,1]){
+  const curve=new T.CatmullRomCurve3([[.12,.124],[.205,.143],[.199,.05],[.106,-.01]].map(([x,y])=>v(x*dir,y,0)));
+  mesh(cup,new T.TubeGeometry(curve,24,.012,8,false),gold,0,0,0);
+ }
+ const broadcast=new T.PerspectiveCamera(42,1,.06,110);
  const portrait=new T.PerspectiveCamera(33,1,.04,10);
  const frontLight=new T.DirectionalLight(0xfff2e4,1.3);
  frontLight.position.set(-2,3,5);scene.add(frontLight);
@@ -148,6 +161,9 @@ function makeArena(){
   sun.position.copy(sun.target.position).add(v(-11,night?24:15,-9));
   sun.color.set(night?0xd4eaff:0xffe1ad);fill.color.set(night?0xbdd7ff:0xfaf7ff);
   pitch.material.color.set(night?0x9fe5ec:0xe9f9e3);
+  const pressure=G.duel?.pressure||0;
+  if(G.duel?.warm)sun.color.set(0xffbf89);
+  if(G.duel?.rain){sun.color.set(0xb7d8ff);pitch.material.color.set(0x86bace);}
   const img=grounds[G.station],edge=Y0+CH*F/(depth+8);
   if(!img.naturalWidth)return false;
   const bh=Math.max(edge/.86,W*img.height/img.width*1.2),bw=bh*img.width/img.height;
@@ -167,11 +183,15 @@ function makeArena(){
   }
   const dive=L.p*L.dir,land=G.mode==='result'?clamp(G.t/.42):0;
   const roll=dive*(1.17+.28*land),lift=Math.abs(dive)*((1-land)*Math.max(.24,(R?.keeper.aimY||1)-.37)+land*.13);
+  const keeperID=G.duel?.human?G.duel.keeperKit:3;
+  for(const figure of keepers.values())figure.hide();
+  if(!keepers.has(keeperID))keepers.set(keeperID,actor(team(0xff792f,'1'),'keeper',keeperID));
+  const keeper=keepers.get(keeperID);
   keeper.update({x:L.x-Math.sin(roll)*1.31,y:lift,z:D-.35,angle:pi,t:time,dive,land});
   for(let i=0;i<4;i++){
    if(i>=o.wall){wall[i].hide();continue;}
    const rise=R?Math.max(0,1-Math.pow((t-R.tw+(i-1.5)*.021)/.26,2)):0;
-   wall[i].update({x:G.wallX+(i-(o.wall-1)/2)*.5,y:rise*.23,z:9.15,angle:pi+camera.rotation.y,t:time+i,jump:rise});
+   wall[i].update({x:G.wallX+(i-(o.wall-1)/2)*.5,y:rise*(.23+pressure*.21),z:9.15,angle:pi+camera.rotation.y,t:time+i,jump:rise});
   }
   for(const figure of strikers.values())figure.hide();
   if(!strikers.has(kit)){
@@ -179,15 +199,16 @@ function makeArena(){
    strikers.set(kit,actor(kit,'striker',Math.max(0,id)));
   }
   const hero=strikers.get(kit);
+  hero.print(G.duel?.print||kit.name);
   const ready=['intro','aim'].includes(G.mode),run=G.mode==='anlauf'?clamp(G.t/a.runup):ready?0:1;
   const flight=G.mode==='flight'||G.mode==='result'?G.ft:-1;
   const joy=G.mode==='celebrate'?1:G.mode==='result'&&R.kind==='tor'?smoothStep(G.t/.53):0;
   const sad=G.mode==='result'&&R.kind!=='tor'?smoothStep(G.t/.6):0;
   const scale=Math.max(.44,Math.min(.96,(H*.87-Y0-CH*F/depth)*8.4/(F*2.05)));
   const dx=-.18*scale,dz=-.116*scale;
-  const close=hero.ready&&!ruhig&&G.mode==='result'&&joy>0&&G.t>.63&&G.t<1.86&&
+  const close=!G.tv&&hero.ready&&!ruhig&&G.mode==='result'&&joy>0&&G.t>.63&&G.t<1.86&&
    (G.goals===1||G.streak%3===0||G.golden||G.k%5===0);
-  frontLight.intensity=close?1.26:.62;
+  frontLight.intensity=close?1.26:.62+pressure*.48;
   if(close){
    // Kamera auf Augenhöhe. Nur das aktuelle Modell und die Beleuchtung zeichnen.
    hero.update({x:0,z:0,angle:pi+.12*Math.sin(time*2),t:time,run:1,flight:1,joy});
@@ -205,7 +226,47 @@ function makeArena(){
    return 'goal';
   }
   hero.update({x:G.bx+dx*cfz+dz*cfx,z:dz*cfz-dx*cfx,angle:camera.rotation.y,
-   t:time,run,flight,joy,sad,scale,aim:Math.sign(a.aim||0)});
+   t:time,run,flight,joy,sad,scale,aim:Math.sign(a.aim||0)*(G.duel?.feint&&run<.55?-1:1)});
+  if(G.tv&&(!ruhig||['glance','cup'].includes(G.tv.type))){
+   // Track a fixed point on the pitch during the crane move. Replays use
+   // the actual ball and the same rigged players as the live camera.
+   const f=clamp(G.tv.elapsed/G.tv.duration),ease=smoothStep(f),dir=Math.sign(R?.fx||1);
+   const cam=broadcast;cam.aspect=W/H;
+   if(G.tv.type==='cup'){
+    const lift=smoothStep((G.tv.elapsed-.36)/1.16);
+    hero.update({x:0,z:0,angle:pi,t:time,run:1,flight:2,joy:1,lift});
+    cup.position.set(0,1.215+.718*lift,.322);cup.visible=true;
+    cam.fov=35;cam.position.set(.54*(1-ease),1.52,2.52-.44*ease);cam.lookAt(0,1.38+lift*.28,0);
+    frontLight.intensity=2.2;
+    const hidden=scene.children.filter(m=>m.visible&&!m.isLight&&m!==hero.root&&m!==cup);
+    hidden.forEach(m=>m.visible=false);
+    ctx.drawImage(grounds[2].naturalWidth?grounds[2]:img,0,0,W,H);
+    cam.updateProjectionMatrix();renderer.render(scene,cam);
+    hidden.forEach(m=>m.visible=true);cup.visible=false;
+    ctx.drawImage(renderer.domElement,0,0,W,H);return true;
+   }else if(G.tv.type==='glance'){
+    hero.update({x:0,z:0,angle:pi,t:time,run:0,aim:-G.duel.look});
+    cam.fov=27;cam.position.set(.44,1.63,1.18);cam.lookAt(.44,1.54,0);
+    frontLight.intensity=1.28;
+   }else if(G.tv.type==='opening'&&G.duel.decisive){
+    hero.update({x:0,z:0,angle:pi,t:time,run:0,aim:.4});
+    cam.fov=31;cam.position.set(.98-.55*ease,1.61,2.4-.94*ease);
+    cam.lookAt(.45,1.49,0);
+   }else if(G.tv.type==='opening'){
+    cam.fov=48;cam.position.set(G.bx+7*(1-ease),8.6-6.3*ease,5+3*ease);
+    cam.lookAt(G.bx*.46,1,-D*.48);
+   }else if(G.tv.type==='sideline'){
+    const z=clamp(b.z/D);
+    cam.position.set(b.x-dir*(6.4+1.6*Math.sin(f*pi)),2.3+1.6*ease,-b.z+4.4);
+    cam.fov=44-9*z;cam.lookAt(b.x*.88,Math.max(1,b.y*.84),-b.z-1.2*(1-z));
+   }else{
+    cam.position.set(dir*(5.2+.65*ease),.66+ease*.85,-D+.95);
+    cam.fov=58;cam.lookAt(b.x*.84,Math.max(.82,b.y),-b.z);
+   }
+   cam.updateProjectionMatrix();
+   ctx.drawImage(img,0,0,W,H);
+   renderer.render(scene,cam);ctx.drawImage(renderer.domElement,0,0,W,H);return true;
+  }
   renderer.render(scene,camera);
   ctx.drawImage(renderer.domElement,0,0,W,H);
   return true;
