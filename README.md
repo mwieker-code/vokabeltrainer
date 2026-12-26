@@ -31,6 +31,8 @@ Go-Kart-Rennen durch eine kleine englische Stadt unter `year6/stadt/` (Kachel au
 
 Grafikstufen: Performance, Quality (Standard), Ultra und Maximum. „Maximum“ lädt beim ersten Start Fototexturen aus `year6/stadt/fotos/` (knapp 4 MB, CC0, Quellen in `QUELLEN.md`) und fällt ohne sie auf Ultra zurück.
 
+Die Einstellung „Road arrows“ (Directions, standardmäßig aus) legt gelbe Pfeile auf die Fahrbahn, die der geplanten Route bis ins Ziel folgen; orange Pfeile zeigen nach falschem Abbiegen zurück. Im Splitscreen sieht jedes Team seine eigene Route, im Co-Driver-Spiel bleiben sie aus.
+
 Autos, Bäume und Figuren entstehen in `year6/stadt/modelle.js` (nur Geometrie); `render.js` stellt sie auf und bewegt sie.
 
 Auch hier gilt: Nach Änderungen an den Spieldateien die Versionsnummer in `year6/stadt/index.html` erhöhen und `year6/stadt/stand.json` anpassen.

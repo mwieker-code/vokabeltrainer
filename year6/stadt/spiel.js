@@ -43,7 +43,7 @@ function sprich(text,i,vorne){
 /* ---------------- Einstellungen ---------------- */
 const wert=n=>{const e=document.querySelector('input[name="'+n+'"]:checked');return e?e.value:null;};
 function einstellungen(){
- const e={kit:$('kit')?.selectedIndex||0,line:$('line').checked,profile:wert('profile')||'sport',view:wert('view')||'chase',vibration:$('vibration').checked,licht:wert('licht')||'tag',spieler:Number(wert('spieler')||1),laenge:wert('laenge')||'mittel',ansage:wert('ansage')||'beides',
+ const e={pfeile:!!$('pfeile')?.checked,kit:$('kit')?.selectedIndex||0,line:$('line').checked,profile:wert('profile')||'sport',view:wert('view')||'chase',vibration:$('vibration').checked,licht:wert('licht')||'tag',spieler:Number(wert('spieler')||1),laenge:wert('laenge')||'mittel',ansage:wert('ansage')||'beides',
   mischen:!!($('mischen')&&$('mischen').checked),autogas:!!($('autogas')&&$('autogas').checked),tafel:!!($('tafel')&&$('tafel').checked),
   musik:!$('musikAn')||$('musikAn').checked,tier:wert('tier')||'quality',
   erinnerung:!$('erinnerung')||$('erinnerung').checked,profi:!!($('profi')&&$('profi').checked),
@@ -54,7 +54,7 @@ function einstellungenLaden(){
  const e=(laden().einst)||{};
  const setze=(n,v)=>{const x=document.querySelector('input[name="'+n+'"][value="'+v+'"]');if(x)x.checked=true;};
  setze('tier',e.tier||(e.schoen===false?'performance':'quality'));
- $('line').checked=!!e.line;
+ $('line').checked=!!e.line;if($('pfeile'))$('pfeile').checked=!!e.pfeile;
  if(e.profile)setze('profile',e.profile);
  if(e.view)setze('view',e.view);
  if(e.vibration!=null)$('vibration').checked=e.vibration;
@@ -885,6 +885,8 @@ function starte3d(ohneFotos){
 /* Hat das Geraet die Grafik entzogen (App im Hintergrund), die Stadt danach neu aufbauen */
 if($('welt'))$('welt').addEventListener('webglcontextrestored',()=>{if(G.zustand==='spiel'&&R){weltNeu=true;starte3d();}});
 window.addEventListener('stadtrender',()=>{if(G.zustand==='spiel'||G.zustand==='laden')starte3d();});
+/* Pfeile auf der Strasse: je Team die eigene Route. Im Co-Driver-Spiel lotst das Teammitglied. */
+const strassenPfeile=()=>G.einst.pfeile&&!G.co&&!G.vorschau?G.spieler.map(s=>s.nav&&s.zeit==null?s.nav:null):null;
 function schleife(){
  const jetzt=uhr(),dt=Math.min(0.05,Math.max(0,jetzt-zuletzt));zuletzt=jetzt;
  if(G.zustand==='spiel'&&touring&&R){
@@ -896,7 +898,7 @@ function schleife(){
   try{update(slow?dt*.4:dt);}catch(e){console.error(e);}
   if(R&&G.zustand==='spiel'){const views=G.spieler.map(s=>kamera(s,dt));
    const arrows=G.spieler.map(s=>s.pfeil);
-   try{R.frame({t:G.t,line:G.einst.line&&!G.co&&!G.match&&!G.cup&&!G.vorschau&&G.spieler.length===1&&G.spieler[0].zeit==null?G.spieler[0].nav:null,laeuft:G.laeuft,karts:G.spieler.map(s=>s.kart),views,countdown:G.countdown==null?null:G.countdown-0.2,arrows});}catch(e){console.error(e);}}
+   try{R.frame({t:G.t,wege:strassenPfeile(),line:G.einst.line&&!G.co&&!G.match&&!G.cup&&!G.vorschau&&G.spieler.length===1&&G.spieler[0].zeit==null?G.spieler[0].nav:null,laeuft:G.laeuft,karts:G.spieler.map(s=>s.kart),views,countdown:G.countdown==null?null:G.countdown-0.2,arrows});}catch(e){console.error(e);}}
  }else if(G.zustand==='replay')replayFrame(dt);
  requestAnimationFrame(schleife);
 }
@@ -1029,6 +1031,6 @@ einstellungenLaden();bestwerte();binden();padAnzeige(0);
 if(typeof requestAnimationFrame!=='undefined')requestAnimationFrame(padSchleife);
 try{window.addEventListener('gamepadconnected',()=>padAnzeige(padLesen().length));}catch(e){}
 
-window.StadtSpiel={get R(){return R;},vorschauEnde,ueberspringen,G,get welt(){return welt;},start,menu,update,eingabe,ergebnis,wiederholen,hilfe,pausieren,fortsetzen,karteZeichnen,padTick,PAD,KN,
+window.StadtSpiel={strassenPfeile,get R(){return R;},vorschauEnde,ueberspringen,G,get welt(){return welt;},start,menu,update,eingabe,ergebnis,wiederholen,hilfe,pausieren,fortsetzen,karteZeichnen,padTick,PAD,KN,
  padQuelle:f=>{padQuelle=f;},tasten,touch,navEreignisse};
 })();

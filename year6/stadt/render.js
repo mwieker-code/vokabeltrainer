@@ -2050,6 +2050,24 @@ export function init(canvas,welt,opts={}){
  }
  ZIEL.visible=START.visible=false;
 
+ /* ===== Pfeile auf der Fahrbahn (Einstellung "Road arrows"): gelbe Winkel mit dunklem Rand ===== */
+ const WEG_MAX=40,wegNetz=(()=>{
+  const p=[],c=[],winkel=(b,l,d,y,f)=>{_c.set(f);for(const s of [-1,1]){/* ein Schenkel, Spitze nach -z */
+   const a=[[0,-l],[s*b,l*.25],[s*b,l*.25+d],[0,-l+d]];for(const i of s<0?[0,1,2,0,2,3]:[0,2,1,0,3,2]){p.push(a[i][0],y,a[i][1]);c.push(_c.r,_c.g,_c.b);}}};
+  winkel(1.12,1.0,1.02,0,'#141210');winkel(.98,.86,.72,.006,'#ffffff');
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('color',new THREE.Float32BufferAttribute(c,3));
+  const m=new THREE.InstancedMesh(g,new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.93,depthWrite:false,fog:true}),WEG_MAX);
+  m.setColorAt(0,_c.set('#ffffff'));m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);m.count=0;m.visible=false;m.frustumCulled=false;m.renderOrder=2;scene.add(m);return m;})();
+ function wegZeigen(nav,k,t){
+  wegNetz.visible=false;if(!nav||!k)return;
+  const l=L.wegpfeile(welt,nav,k).slice(0,WEG_MAX),ruhig=reducedMotion.matches;
+  l.forEach((p,i)=>{
+   /* Lichtwelle laeuft in Fahrtrichtung; hinten werden die Pfeile sanft kleiner */
+   const welle=ruhig?.85:.8+.2*Math.max(0,Math.sin(t*5-p.s*.32)),g=1.15*Math.min(1,Math.max(.25,(64-p.d)/18));
+   wegNetz.setMatrixAt(i,mat(p.x,.135,p.z,g*1.42,1,g*1.8,0,-p.h));
+   wegNetz.setColorAt(i,_c.set(p.wende?'#ff6a3d':'#ffd21f').multiplyScalar(welle));});
+  wegNetz.count=l.length;wegNetz.instanceMatrix.needsUpdate=wegNetz.instanceColor.needsUpdate=true;wegNetz.visible=l.length>0;
+ }
  /* ===== Hinweispfeil ===== */
  const PFEIL=new THREE.Group();
  {const s=new THREE.Shape();s.moveTo(-0.6,-1.4);s.lineTo(0.6,-1.4);s.lineTo(0.6,0.2);s.lineTo(1.4,0.2);s.lineTo(0,1.6);s.lineTo(-1.4,0.2);s.lineTo(-0.6,0.2);s.closePath();
@@ -3463,7 +3481,9 @@ export function init(canvas,welt,opts={}){
   if(st.replay){
    ptGeo.setDrawRange(0,0);rauch.forEach(r=>r.visible=false);
   }else partikelSchritt(dt);
+  wegNetz.visible=false;
   const arrow=i=>{
+   wegZeigen(st.wege?.[i],st.karts?.[i],t);
    const p=st.arrows?st.arrows[i]:st.pfeil;
    PFEIL.visible=!!p;
    if(p){PFEIL.position.set(p.x,3.2+Math.sin(t*4)*.3,p.z);PFEIL.rotation.y=-p.h;PFEIL.updateMatrixWorld();}
@@ -3477,7 +3497,7 @@ export function init(canvas,welt,opts={}){
    views.forEach((v,i)=>{
     kamera(v,(w/2)/h);
     KART.forEach(m=>{m.userData.marke.visible=false;});
-    PFEIL.visible=false;
+    PFEIL.visible=wegNetz.visible=false;
     cockpit.visible=false;
     KART.forEach(m=>{m.userData.k.visible=true;});
     drawBack(v,st);wetPass(true);
