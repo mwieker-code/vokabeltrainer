@@ -5,21 +5,24 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Basecamp">
 <meta name="theme-color" content="#0D1017"><title>Town Race · Year 6</title>
-<link rel="stylesheet" href="../../assets/fonts.css?v=2"><link rel="stylesheet" href="style.css?v=20270104-speicher">
+<link rel="stylesheet" href="../../assets/fonts.css?v=2"><link rel="stylesheet" href="style.css?v=20270105-citytour">
 </head><body><main class="stadt">
 <section id="menu">
  <header><a href="../games/">← Games</a><span>TOWN RACE · YEAR 6</span></header>
  <div class="held">
-  <img src="start.webp?v=20270104-speicher" width="1440" height="630" alt="">
+  <img src="start.webp?v=20270105-citytour" width="1440" height="630" alt="">
   <div class="held-text"><p class="marke">Hilltop Town</p><h1>Town Race</h1>
   <p class="lead">Listen to the navigator and race through town. Can you reach the finish without a wrong turn?</p></div>
  </div>
 
- <fieldset class="lichtwahl"><legend>Time of day</legend>
-  <label><input type="radio" name="licht" value="tag">Daylight</label>
-  <label><input type="radio" name="licht" value="abend">Sunset</label><label><input type="radio" name="licht" value="nacht" checked>Night</label>
+ <fieldset class="lichtwahl"><legend>Race conditions</legend>
+  <label><input type="radio" name="licht" value="tag">Sunny</label>
+  <label><input type="radio" name="licht" value="abend">Golden hour</label><label><input type="radio" name="licht" value="nacht" checked>Night race</label>
+<label><input type="radio" name="licht" value="rain">British rain</label>
+<label><input type="radio" name="licht" value="mist">Misty morning</label>
  </fieldset>
- <div class="co-panel">
+ <div class="pit"><button id="tourStart" type="button">City tour ↗</button><b>Team garage</b><select aria-label="Paint, helmet and suit" id="kit"><option>Factory</option><option>Gulf mint</option><option>Midnight gold</option><option>Prism</option></select><small id="kitInfo"></small></div>
+<div class="co-panel">
   <label><input id="coDriver" type="checkbox"> Co-Driver</label>
   <span>One partner drives, the other reads the English cards aloud. Race modes only.</span>
   <button type="button" id="reader">Open cards ↗</button>
@@ -56,7 +59,7 @@
  </fieldset>
  <fieldset class="cameraChoice"><legend>Camera</legend>
   <label><input type="radio" name="view" value="chase" checked>Chase</label>
-  <label><input type="radio" name="view" value="low">Low</label>
+  <label><input type="radio" name="view" value="low">Low</label><label><input type="radio" name="view" value="bumper">Bumper</label>
   <label><input type="radio" name="view" value="cockpit">Cockpit</label>
  </fieldset>
  <label class="rumble"><input type="checkbox" id="line"> Racing line · follow green, slow down on amber, brake on red (solo practice)</label>
@@ -136,7 +139,7 @@
  </div>
  <p class="note">You can return to the menu between matches. Keep this tab open. Reloading clears the bracket.</p>
 </section>
-<section id="stage" hidden>
+<section id="stage" hidden><div id="tourControls"><button id="tourBack" aria-label="Previous">‹</button><b id="tourTitle"></b><button id="tourNext" aria-label="Next">›</button><button id="tourEnd">Menu</button></div>
  <canvas id="welt" aria-label="Town Race 3D"></canvas>
  <div id="halb0" class="halb">
   <div class="karte" aria-live="polite"><div class="k-kopf"><span class="k-team"></span><button class="k-hoer" type="button" data-hoer="0" aria-label="Hear the directions again">🔊</button></div><p class="k-text" lang="en"></p></div>
@@ -164,7 +167,7 @@
  <div id="duelBar" hidden><span id="redTeam"></span><b id="redScore"></b><strong id="round"></strong><b id="blueScore"></b><span id="blueTeam"></span></div>
  <div id="review" hidden>
   <strong id="reviewTitle"></strong><output id="reviewClock"></output>
-  <div><button id="reviewAngle">Camera</button><button id="speedSelect">1×</button><button id="reviewDone" class="primaer">Results</button></div>
+  <div><button id="reviewAngle">Camera</button><button id="speedSelect">1×</button><button id="zoomIn" aria-label="Zoom in">+</button><button id="zoomOut" aria-label="Zoom out">−</button><button id="orbit">Photo mode</button><button id="reviewDone" class="primaer">Results</button></div>
  </div>
  <div id="countdown" hidden></div>
  <button id="vorschauHinweis" type="button" hidden>Skip ▶ <small>(✕ / A / Space)</small></button>
@@ -185,7 +188,7 @@
 
 <section id="over" hidden>
  <header><span>TOWN RACE · RESULTS</span></header>
- <h1 id="overTitel" tabindex="-1">Finish!</h1>
+ <h1 id="overTitel" tabindex="-1">Finish!</h1><p id="gift"></p>
  <div class="over-knoepfe" id="matchActions" hidden><button class="primaer" id="showDraw">View bracket</button></div>
  <div class="over-knoepfe" id="filmActions" hidden><button id="instant">▶ Instant replay</button><button id="photo" hidden>Photo finish</button></div>
  <div id="cupResult" hidden></div>
@@ -197,11 +200,11 @@
  <div class="over-knoepfe"><button id="gleich" class="primaer gross" type="button">Same route again</button><button id="neu" type="button">New race</button><button id="overMenu" type="button">Menu</button></div>
 </section>
 </main>
-<script src="daten.js?v=20270104-speicher"></script>
-<script src="bild.js?v=20270104-speicher"></script>
-<script src="logik.js?v=20270104-speicher"></script>
-<script src="musik.js?v=20270104-speicher"></script>
-<script src="spiel.js?v=20270104-speicher"></script>
-<script type="module" src="modelle.js?v=20270104-speicher"></script>
-<script type="module" src="render.js?v=20270104-speicher"></script>
+<script src="daten.js?v=20270105-citytour"></script>
+<script src="bild.js?v=20270105-citytour"></script>
+<script src="logik.js?v=20270105-citytour"></script>
+<script src="musik.js?v=20270105-citytour"></script>
+<script src="spiel.js?v=20270105-citytour"></script>
+<script type="module" src="modelle.js?v=20270105-citytour"></script>
+<script type="module" src="render.js?v=20270105-citytour"></script>
 </body></html>
