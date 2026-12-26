@@ -182,6 +182,27 @@ d.getElementById('profi').checked=false;
  let hoch=0;for(let i=0;i<60;i++){L.fahren(W,k,{gas:1},0.03,[k]);hoch=Math.max(hoch,k.y);}ok(hoch>0.2&&k.y===0,'Bodenwelle: kurzer Sprung und Landung');}
 /* Driften */
 {const W=L.bauen(DAT,{seed:2}),st=L.strecke(W,5,1),p=L.startplaetze(W,st,1)[0],k=L.kart(p.x,p.z,p.h);k.v=15;for(let i=0;i<8;i++)L.fahren(W,k,{gas:1,lenk:1},0.03,[k]);ok(k.drift>0.15&&k.rutscht,'schnelle Kurve: der Kart driftet');}
+/* Pfeile auf der Strasse: aus, bis man sie waehlt; sie fuehren ueber die geplante Route bis ins Ziel */
+ok(!d.getElementById('pfeile').checked&&S.strassenPfeile()===null,'Strassenpfeile sind freiwillig');
+for(const seed of [1,2,3,4]){const W=L.bauen(DAT,{seed}),st=L.strecke(W,8,seed*11),nav=L.navigator(W,st),p=L.startplaetze(W,st,1)[0],k=L.kart(p.x,p.z,p.h);L.ansage(W,nav);
+ let gut=true,immer=true,boese=0,wende=0,t=0;const rnd=L.zufall(seed);let falsch=null,key='';
+ while(t<300&&!nav.fertig){
+  const l=L.wegpfeile(W,nav,k);if(!l.length&&Math.hypot(nav.ziel.x-k.x,nav.ziel.z-k.z)>8)immer=false;
+  for(const q of l){if(!Number.isFinite(q.x+q.z+q.h)||!L.frei(W,q.x,q.z,.25)&&!W.autos.some(a=>Math.hypot(a.x-q.x,a.z-q.z)<4))gut=false;}
+  if(l.some(q=>q.wende))wende++;
+  const P=nav.pfad,kk=P.slice(0,3).join()+nav.gerade.von;if(kk!==key){key=kk;falsch=null;if(boese<2&&P.length>3&&nav.gerade.von===P[0]&&nav.gerade.nach===P[1]&&rnd()<.4){const n=W.knoten[P[1]].nb.filter(x=>x!=null&&x!==P[0]&&x!==P[2]);if(n.length){falsch={pfad:[P[0],P[1],n[0]],gerade:nav.gerade,ziel:nav.ziel};boese++;}}}
+  L.fahren(W,k,L.autopilot(W,falsch||nav,k),.05,[k]);for(const e of L.navSchritt(W,nav,k,.05))if(e.art==='ansage')L.ansage(W,nav);t+=.05;}
+ ok(nav.fertig&&gut,seed+': Pfeile liegen immer auf der Strasse');ok(immer,seed+': bis ins Ziel liegt immer ein Pfeil vor dem Kart');ok(!boese||wende>0,seed+': nach falschem Abbiegen zeigen Pfeile zurueck');}
+/* Richtung: der erste Pfeil nach der Kreuzung zeigt in die neue Strasse */
+{const W=L.bauen(DAT,{seed:2}),st=L.strecke(W,8,5),nav=L.navigator(W,st);nav.pfad=st.pfad.slice();
+ for(let i=0;i<st.pfad.length-2;i++){nav.pfad=st.pfad.slice(i);nav.gerade={von:nav.pfad[0],nach:nav.pfad[1]};const [a,b,c]=nav.pfad.map(n=>W.knoten[n]),l=L.wegpfeile(W,nav,{x:a.x,z:a.z},110);
+  const soll=L.richtung(b,c)*Math.PI/2,nach=l.filter(q=>(q.x-b.x)*L.DX[L.richtung(b,c)]+(q.z-b.z)*L.DZ[L.richtung(b,c)]>12);
+  ok(nach.length&&Math.abs(L.winkel(nach[0].h-soll))<.05,'Pfeil zeigt nach Kreuzung '+i+' in die richtige Strasse');}}
+d.getElementById('pfeile').checked=true;S.start('rennen',{seed:4,streckeSeed:6,ohneVorschau:true});lauf(3);
+ok(S.strassenPfeile()?.length===1&&S.strassenPfeile()[0]===G.spieler[0].nav,'Strassenpfeile folgen dem Navigator');
+ok(JSON.parse(w.localStorage.getItem('vt6:stadt:v1')).einst.pfeile===true,'Einstellung bleibt gespeichert');
+d.getElementById('pfeile').checked=false;
+S.start('rennen',{seed:4,streckeSeed:6,ohneVorschau:true});
 /* Hilfe-Pfeil kostet einen Stern */
 lauf(80);S.hilfe(0);ok(G.spieler[0].pfeil&&G.spieler[0].hilfe===1,'Hilfe zeigt einen Pfeil');
 G.auto=true;lauf(3000);G.auto=false;

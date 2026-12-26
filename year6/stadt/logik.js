@@ -661,6 +661,33 @@ function restweg(w,nav,k){
  for(let i=1;i<P.length-2;i++)d+=A;
  const a=w.knoten[P[P.length-2]];return d+Math.hypot(z.x-a.x,z.z-a.z);
 }
+/* Pfeile auf der Fahrbahn: linke Spur, um Kurven und im Uhrzeigersinn um Kreisverkehre.
+   Sie liegen fest auf der Strasse; geliefert wird, was vor dem Kart liegt. Muss man
+   wenden, liegen sie auch auf dem Stueck vor der Nase und zeigen zurueck. */
+function wegpfeile(w,nav,k,weit=62){
+ const P=nav.pfad;if(nav.fertig||P.length<2)return [];
+ const wende=nav.gerade.von!==P[0]||nav.gerade.nach!==P[1],spur=2.2,weg=[],pfeile=[];
+ let s=0,r0=0,alt=null;
+ const punkt=(x,z)=>{if(alt)s+=Math.hypot(x-alt[0],z-alt[1]);alt=[x,z];weg.push([x,z,s]);};
+ const stueck=(f,laenge,n)=>{const s0=s,m=Math.max(2,Math.ceil(laenge));for(let i=0;i<=m;i++)punkt(...f(i/m));
+  for(let j=0;j<n;j++){const t=(j+.5)/n,[x,z]=f(t),a=f(Math.max(0,t-.02)),b=f(Math.min(1,t+.02));pfeile.push({x,z,h:Math.atan2(b[0]-a[0],-(b[1]-a[1])),s:s0+(s-s0)*t});}};
+ for(let i=0;i<Math.min(3,P.length-1);i++){
+  const a=w.knoten[P[i]],b=w.knoten[P[i+1]],c=P[i+2]==null?null:w.knoten[P[i+2]],dx=(b.x-a.x)/A,dz=(b.z-a.z)/A;
+  const ex=c?(c.x-b.x)/A:dx,ez=c?(c.z-b.z)/A:dz,kurve=!!c&&(b.rund||dx!==ex||dz!==ez)&&!(ex===-dx&&ez===-dz),r1=kurve?(b.rund?11:8):0;
+  const bis=c?A-r1:(nav.ziel.x-a.x)*dx+(nav.ziel.z-a.z)*dz,von=r0,lang=bis-von;
+  if(lang>0)stueck(t=>{const d=von+lang*t;return [a.x+dx*d+dz*spur,a.z+dz*d-dx*spur];},lang,c?Math.max(1,Math.round(lang/7)):Math.ceil(lang/4.6<3?lang/4.6:lang/6.5));
+  if(kurve&&b.rund){
+   const w0=Math.atan2(dx,-dz)+Math.PI+.48,dreh=(Math.atan2(ex,-ez)-Math.atan2(dx,-dz)-Math.PI+6*Math.PI)%(2*Math.PI)||2*Math.PI,bogen=dreh-.96;
+   stueck(t=>{const q=w0+bogen*t;return [b.x+Math.sin(q)*6.15,b.z-Math.cos(q)*6.15];},bogen*6.15,Math.max(1,Math.round(bogen*6.15/5)));
+  }else if(kurve){
+   const x0=b.x-dx*r1+dz*spur,z0=b.z-dz*r1-dx*spur,x1=b.x+ex*r1+ez*spur,z1=b.z+ez*r1-ex*spur,mx=b.x+(dz+ez)*spur,mz=b.z-(dx+ex)*spur;
+   stueck(t=>{const u=1-t;return [u*u*x0+2*u*t*mx+t*t*x1,u*u*z0+2*u*t*mz+t*t*z1];},13,2);
+  }
+  r0=r1;
+ }
+ let sk=0,best=1e9;for(const [x,z,q] of weg){const d=(x-k.x)**2+(z-k.z)**2;if(d<best){best=d;sk=q;}}
+ return pfeile.filter(p=>p.s>sk+(wende?-34:3)&&p.s<sk+weit).map(p=>({x:p.x,z:p.z,h:p.h,s:p.s,d:p.s-sk,wende}));
+}
 /* Wie weit ist es bis zur naechsten Abbiegung? (fuer die Erinnerung) */
 function bisAbbiegung(w,nav,k){
  const a=nav.ansage;if(!a)return null;
@@ -707,6 +734,6 @@ function startplaetze(w,str,anzahl){
  return off.map(o=>({x:x+lx*o,z:z+lz*o,h}));
 }
 
-window.StadtLogik={restweg,bisAbbiegung,A,NX,NZ,STR,H,GEH,ECKE,TIEFE,INSEL,R_KART,VMAX,VBOOST,DX,DZ,zufall,mischen,bauen,aufloesen,frei,kart,fahren,ort,route,strecke,abschnitt,ansage,
+window.StadtLogik={wegpfeile,restweg,bisAbbiegung,A,NX,NZ,STR,H,GEH,ECKE,TIEFE,INSEL,R_KART,VMAX,VBOOST,DX,DZ,zufall,mischen,bauen,aufloesen,frei,kart,fahren,ort,route,strecke,abschnitt,ansage,
  navigator,navSchritt,autopilot,sterne,zeitText,startplaetze,richtung,drehung,kanteZw,winkel,orteAnKante,gegenueber,seiteVon};
 })();
